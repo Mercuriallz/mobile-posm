@@ -1,0 +1,97 @@
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+
+import 'tables.dart';
+
+part 'app_database.g.dart';
+
+@DriftDatabase(
+  tables: [
+    Categories,
+    Products,
+    Variants,
+    ModifierGroups,
+    ModifierOptions,
+    ProductModifierGroups,
+    OutletPrices,
+    LocalOutlets,
+    KvEntries,
+    StaffMembers,
+    Orders,
+    OrderItems,
+    OrderItemModifiers,
+    Payments,
+    Shifts,
+    CashMovements,
+    Outbox,
+    RejectedEvents,
+  ],
+)
+class AppDatabase extends _$AppDatabase {
+  AppDatabase(super.e);
+
+  /// Database file di perangkat.
+  factory AppDatabase.open() => AppDatabase(driftDatabase(name: 'mobile_pos'));
+
+  /// Untuk test: SQLite di memori.
+  factory AppDatabase.forTesting(QueryExecutor e) => AppDatabase(e);
+
+  @override
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) async {
+      await m.createAll();
+      await _createIndexes();
+    },
+    onUpgrade: (m, from, to) async {
+      // Setiap kenaikan schemaVersion WAJIB punya langkah + test migrasi.
+      if (from < 2) {
+        await m.createTable(staffMembers);
+        await m.createTable(orders);
+        await m.createTable(orderItems);
+        await m.createTable(orderItemModifiers);
+        await m.createTable(payments);
+        await m.createTable(shifts);
+        await m.createTable(cashMovements);
+        await m.createTable(outbox);
+        await m.createTable(rejectedEvents);
+        await _createIndexes();
+      }
+    },
+    beforeOpen: (details) async {
+      await customStatement('PRAGMA foreign_keys = ON');
+    },
+  );
+
+  Future<void> _createIndexes() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_products_category ON products (category_id)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_variants_product ON variants (product_id)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_options_group ON modifier_options (group_id)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_pmg_product ON product_modifier_groups (product_id)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_orders_shift ON orders (shift_id)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items (order_id)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_payments_order ON payments (order_id)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_outbox_status ON outbox (status, seq)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_outlet_prices_outlet ON outlet_prices (outlet_id, product_id)',
+    );
+  }
+}
