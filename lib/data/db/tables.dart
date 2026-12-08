@@ -199,7 +199,6 @@ class Payments extends Table {
   IntColumn get cashReceived => integer().nullable()();
   IntColumn get changeGiven => integer().nullable()();
 
-
   /// QRIS: tagihan di server yang sudah lunas dan dipakai membayar order ini.
   TextColumn get qrisIntentId => text().nullable()();
 

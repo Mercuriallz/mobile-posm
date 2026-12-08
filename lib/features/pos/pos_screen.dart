@@ -74,10 +74,13 @@ class _PhoneCartBar extends ConsumerWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
         child: FilledButton(
           key: const Key('open_cart'),
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(64)),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(64),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+          ),
           onPressed: () => showModalBottomSheet<void>(
             context: context,
             isScrollControlled: true,
@@ -85,14 +88,27 @@ class _PhoneCartBar extends ConsumerWidget {
             showDragHandle: true,
             builder: (_) => FractionallySizedBox(
               heightFactor: 0.92,
-              child: Theme(data: theme, child: const CartPanel(inSheet: true)),
+              child: Theme(
+                data: theme,
+                child: const SafeArea(
+                  top: false,
+                  child: CartPanel(inSheet: true),
+                ),
+              ),
             ),
           ),
           child: Row(
             children: [
-              const Icon(Icons.shopping_cart),
-              const SizedBox(width: 8),
-              Text('Keranjang (${cart.itemCount})'),
+              const Icon(Icons.shopping_bag_outlined, size: 26),
+              const SizedBox(width: 12),
+              Flexible(
+                child: Text(
+                  'Keranjang (${cart.itemCount})',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 12),
               const Spacer(),
               Text(formatRupiah(totals.total)),
             ],

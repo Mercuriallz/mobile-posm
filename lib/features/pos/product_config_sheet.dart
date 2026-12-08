@@ -16,7 +16,8 @@ Future<void> showProductConfigSheet(
     useSafeArea: true,
     showDragHandle: true,
     constraints: const BoxConstraints(maxWidth: 600),
-    builder: (_) => ProductConfigSheet(productId: productId),
+    builder: (_) =>
+        SafeArea(top: false, child: ProductConfigSheet(productId: productId)),
   );
 }
 
@@ -247,7 +248,12 @@ class _ProductConfigSheetState extends ConsumerState<ProductConfigSheet> {
                   child: FilledButton(
                     key: const Key('add_to_cart'),
                     onPressed: _valid ? _submit : null,
-                    child: Text('Tambah • ${formatRupiah(_unitPrice * _qty)}'),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'Tambah • ${formatRupiah(_unitPrice * _qty)}',
+                      ),
+                    ),
                   ),
                 ),
               ],

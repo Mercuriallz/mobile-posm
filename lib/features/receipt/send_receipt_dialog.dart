@@ -58,7 +58,8 @@ class _SendReceiptDialogState extends ConsumerState<SendReceiptDialog> {
     ref.read(pushControllerProvider.notifier).kick();
     // Dihitung per iterasi (bukan jam dinding) supaya deterministik di tes.
     const step = Duration(milliseconds: 400);
-    final rounds = (widget.syncWait.inMilliseconds / step.inMilliseconds).ceil();
+    final rounds = (widget.syncWait.inMilliseconds / step.inMilliseconds)
+        .ceil();
     for (var i = 0; i < rounds; i++) {
       await Future<void>.delayed(step);
       if (!await repo.isPendingSync(widget.orderId)) return true;
@@ -77,8 +78,7 @@ class _SendReceiptDialogState extends ConsumerState<SendReceiptDialog> {
       if (!await _waitSynced()) {
         if (mounted) {
           setState(
-            () => _error =
-                'Transaksi belum terkirim ke server. Pastikan online, lalu coba lagi.',
+            () => _error = 'Transaksi belum terkirim ke server. Pastikan online, lalu coba lagi.',
           );
         }
         return;
@@ -112,10 +112,7 @@ class _SendReceiptDialogState extends ConsumerState<SendReceiptDialog> {
     return AlertDialog(
       title: Text('Kirim struk ${widget.receiptNo}'),
       content: done != null
-          ? Text(
-              'Struk dikirim ke $done.',
-              key: const Key('receipt_sent'),
-            )
+          ? Text('Struk dikirim ke $done.', key: const Key('receipt_sent'))
           : Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -135,7 +132,9 @@ class _SendReceiptDialogState extends ConsumerState<SendReceiptDialog> {
                     child: Text(
                       _error!,
                       key: const Key('receipt_error'),
-                      style: TextStyle(color: Theme.of(context).colorScheme.error),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
                   ),
               ],

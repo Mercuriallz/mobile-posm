@@ -71,8 +71,7 @@ class _RefundDialogState extends ConsumerState<RefundDialog> {
       if (await orders.isPendingSync(widget.order.id)) {
         ref.read(pushControllerProvider.notifier).kick();
         setState(
-          () => _error =
-              'Transaksi ini belum terkirim ke server. Tunggu sinkron selesai lalu coba lagi.',
+          () => _error = 'Transaksi ini belum terkirim ke server. Tunggu sinkron selesai lalu coba lagi.',
         );
         return;
       }
@@ -162,7 +161,9 @@ class _RefundDialogState extends ConsumerState<RefundDialog> {
                   for (final a in _approvers)
                     DropdownMenuItem(value: a.id, child: Text(a.name)),
                 ],
-                onChanged: _busy ? null : (v) => setState(() => _approverId = v),
+                onChanged: _busy
+                    ? null
+                    : (v) => setState(() => _approverId = v),
               ),
             const SizedBox(height: 12),
             TextField(
@@ -204,7 +205,9 @@ class _RefundDialogState extends ConsumerState<RefundDialog> {
         ),
         FilledButton(
           key: const Key('refund_submit'),
-          style: FilledButton.styleFrom(backgroundColor: theme.colorScheme.error),
+          style: FilledButton.styleFrom(
+            backgroundColor: theme.colorScheme.error,
+          ),
           onPressed: _valid && !_busy ? _submit : null,
           child: _busy
               ? const SizedBox(

@@ -19,7 +19,7 @@ Future<CompletedOrder?> showPaymentSummary(BuildContext context) {
     showDragHandle: true,
     // Saat QRIS menunggu, sheet ditutup lewat tombol "Batalkan QRIS", bukan gestur yang tak sengaja.
     enableDrag: false,
-    builder: (_) => const PaymentSummarySheet(),
+    builder: (_) => const SafeArea(top: false, child: PaymentSummarySheet()),
   );
 }
 
@@ -194,125 +194,129 @@ class _PaymentSummarySheetState extends ConsumerState<PaymentSummarySheet> {
     return PopScope(
       canPop: !_qrisBusy,
       child: Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Pembayaran', style: theme.textTheme.titleLarge),
-            const SizedBox(height: 12),
-            SegmentedButton<bool>(
-              key: const Key('method_toggle'),
-              segments: const [
-                ButtonSegment(
-                  value: false,
-                  label: Text('Tunai', key: Key('method_cash')),
-                  icon: Icon(Icons.payments_outlined),
-                ),
-                ButtonSegment(
-                  value: true,
-                  label: Text('QRIS', key: Key('method_qris')),
-                  icon: Icon(Icons.qr_code_2),
-                ),
-              ],
-              selected: {_qris},
-              onSelectionChanged: _qrisBusy
-                  ? null
-                  : (v) => setState(() {
-                      _qris = v.first;
-                      _error = null;
-                    }),
-            ),
-            const SizedBox(height: 12),
-            TotalsView(totals: totals),
-            const Divider(height: 32),
-            if (_qris)
-              QrisPanel(
-                total: totals.total,
-                onPaid: _finishQris,
-                onBusyChanged: (busy) {
-                  if (_qrisBusy != busy) setState(() => _qrisBusy = busy);
-                },
-              )
-            else ...[
-            Text('Uang diterima', style: theme.textTheme.titleSmall),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final amount in CashCalculator.quickAmounts(totals.total))
-                  SizedBox(
-                    height: 56,
-                    child: OutlinedButton(
-                      key: Key('quick_$amount'),
-                      onPressed: () =>
-                          setState(() => _cash.text = amount.toString()),
-                      child: Text(
-                        amount == totals.total
-                            ? 'Uang pas'
-                            : formatRupiah(amount),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Pembayaran', style: theme.textTheme.titleLarge),
+              const SizedBox(height: 12),
+              SegmentedButton<bool>(
+                key: const Key('method_toggle'),
+                segments: const [
+                  ButtonSegment(
+                    value: false,
+                    label: Text('Tunai', key: Key('method_cash')),
+                    icon: Icon(Icons.payments_outlined),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    label: Text('QRIS', key: Key('method_qris')),
+                    icon: Icon(Icons.qr_code_2),
+                  ),
+                ],
+                selected: {_qris},
+                onSelectionChanged: _qrisBusy
+                    ? null
+                    : (v) => setState(() {
+                        _qris = v.first;
+                        _error = null;
+                      }),
+              ),
+              const SizedBox(height: 12),
+              TotalsView(totals: totals),
+              const Divider(height: 32),
+              if (_qris)
+                QrisPanel(
+                  total: totals.total,
+                  onPaid: _finishQris,
+                  onBusyChanged: (busy) {
+                    if (_qrisBusy != busy) setState(() => _qrisBusy = busy);
+                  },
+                )
+              else ...[
+                Text('Uang diterima', style: theme.textTheme.titleSmall),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final amount in CashCalculator.quickAmounts(
+                      totals.total,
+                    ))
+                      SizedBox(
+                        height: 56,
+                        child: OutlinedButton(
+                          key: Key('quick_$amount'),
+                          onPressed: () =>
+                              setState(() => _cash.text = amount.toString()),
+                          child: Text(
+                            amount == totals.total
+                                ? 'Uang pas'
+                                : formatRupiah(amount),
+                          ),
+                        ),
                       ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  key: const Key('cash_input'),
+                  controller: _cash,
+                  keyboardType: TextInputType.number,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    labelText: 'Uang diterima',
+                    prefixText: 'Rp ',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (tendered > 0)
+                  Text(
+                    cash.isEnough
+                        ? 'Kembalian ${formatRupiah(cash.change)}'
+                        : 'Kurang ${formatRupiah(cash.shortfall)}',
+                    key: const Key('cash_result'),
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: cash.isEnough
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.error,
                     ),
                   ),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      _error!,
+                      key: const Key('pay_error'),
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
+                  ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  key: const Key('pay_finish'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(56),
+                  ),
+                  onPressed: canFinish
+                      ? () => _finish(totals.total, tendered)
+                      : null,
+                  child: _busy
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 3),
+                        )
+                      : const Text('Selesai'),
+                ),
               ],
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              key: const Key('cash_input'),
-              controller: _cash,
-              keyboardType: TextInputType.number,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                labelText: 'Uang diterima',
-                prefixText: 'Rp ',
-              ),
-            ),
-            const SizedBox(height: 12),
-            if (tendered > 0)
-              Text(
-                cash.isEnough
-                    ? 'Kembalian ${formatRupiah(cash.change)}'
-                    : 'Kurang ${formatRupiah(cash.shortfall)}',
-                key: const Key('cash_result'),
-                style: theme.textTheme.titleLarge?.copyWith(
-                  color: cash.isEnough
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.error,
-                ),
-              ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  _error!,
-                  key: const Key('pay_error'),
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
-              ),
-            const SizedBox(height: 16),
-            FilledButton(
-              key: const Key('pay_finish'),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(56),
-              ),
-              onPressed: canFinish
-                  ? () => _finish(totals.total, tendered)
-                  : null,
-              child: _busy
-                  ? const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 3),
-                    )
-                  : const Text('Selesai'),
-            ),
             ],
-          ],
+          ),
         ),
       ),
-    ),
     );
   }
 }

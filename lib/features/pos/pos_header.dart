@@ -62,7 +62,7 @@ class _PosHeaderState extends ConsumerState<PosHeader> {
                     .read(posFilterProvider.notifier)
                     .set(ref.read(posFilterProvider).copyWith(query: v)),
                 decoration: InputDecoration(
-                  hintText: 'Cari produk / SKU / barcode',
+                  hintText: 'Cari produk',
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: _search.text.isEmpty
                       ? null
@@ -82,6 +82,7 @@ class _PosHeaderState extends ConsumerState<PosHeader> {
                         ),
                   isDense: true,
                   filled: true,
+                  fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
                   contentPadding: EdgeInsets.zero,
                 ),
               ),

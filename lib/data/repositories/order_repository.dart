@@ -210,14 +210,14 @@ class OrderRepository {
     _db.orders,
   )..where((t) => t.id.equals(orderId))).getSingleOrNull();
 
-  Future<List<Payment>> paymentsOf(String orderId) => (_db.select(
-    _db.payments,
-  )..where((t) => t.orderId.equals(orderId))).get();
+  Future<List<Payment>> paymentsOf(String orderId) =>
+      (_db.select(_db.payments)..where((t) => t.orderId.equals(orderId))).get();
 
   /// Uang tunai yang masuk laci dari order ini (jumlah pembayaran CASH, tanpa kembalian).
-  Future<int> cashPaidOf(String orderId) async => (await paymentsOf(
-    orderId,
-  )).where((p) => p.method == 'CASH').fold<int>(0, (s, p) => s + p.amount);
+  Future<int> cashPaidOf(String orderId) async =>
+      (await paymentsOf(orderId))
+          .where((p) => p.method == 'CASH')
+          .fold<int>(0, (s, p) => s + p.amount);
 
   /// Id order yang sudah di-refund (untuk menandai daftar riwayat).
   Stream<Set<String>> watchRefundedOrderIds() => _db
@@ -236,7 +236,9 @@ class OrderRepository {
   Future<bool> isPendingSync(String orderId) async {
     final rows =
         await (_db.select(_db.outbox)..where(
-              (t) => t.type.equals('order.completed') & t.payload.like('%$orderId%'),
+              (t) =>
+                  t.type.equals('order.completed') &
+                  t.payload.like('%$orderId%'),
             ))
             .get();
     return rows.any((r) => r.payload.contains('"orderId":"$orderId"'));

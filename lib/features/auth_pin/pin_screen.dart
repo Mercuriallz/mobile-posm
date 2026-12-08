@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../core/errors/app_exception.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/db/app_database.dart';
 
 /// Pilih kasir (dari staf lokal) lalu ketik PIN. Verifikasi PIN dilakukan ONLINE
@@ -97,12 +98,15 @@ class _PinScreenState extends ConsumerState<PinScreen> {
           ),
         ],
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: _selected == null
-              ? _picker(cashiers, session?.deviceName, theme)
-              : _keypad(theme),
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: _selected == null
+                ? _picker(cashiers, session?.deviceName, theme)
+                : _keypad(theme),
+          ),
         ),
       ),
     );
@@ -143,9 +147,29 @@ class _PinScreenState extends ConsumerState<PinScreen> {
             child: ListTile(
               key: Key('staff_${s.id}'),
               minVerticalPadding: 16,
-              leading: const CircleAvatar(child: Icon(Icons.person)),
-              title: Text(s.name),
-              subtitle: Text(s.role == 'CASHIER' ? 'Kasir' : s.role),
+              leading: CircleAvatar(
+                radius: 24,
+                backgroundColor: theme.colorScheme.primaryContainer,
+                foregroundColor: theme.colorScheme.onPrimaryContainer,
+                child: Text(
+                  s.name.isEmpty ? '?' : s.name.characters.first.toUpperCase(),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 18,
+                  ),
+                ),
+              ),
+              title: Text(
+                s.name,
+                style: theme.textTheme.titleSmall?.copyWith(fontSize: 17),
+              ),
+              subtitle: Text(switch (s.role) {
+                'CASHIER' => 'Kasir',
+                'MANAGER' => 'Manajer',
+                'OWNER' => 'Pemilik',
+                final r => r,
+              }),
+              trailing: const Icon(Icons.chevron_right),
               onTap: () => setState(() => _selected = s),
             ),
           ),
@@ -154,17 +178,51 @@ class _PinScreenState extends ConsumerState<PinScreen> {
   }
 
   Widget _keypad(ThemeData theme) {
-    Widget key(String label, VoidCallback? onTap, {Key? k}) => Padding(
-      padding: const EdgeInsets.all(6),
+    Widget key(
+      String label,
+      VoidCallback? onTap, {
+      Key? k,
+      bool primary = false,
+    }) => Padding(
+      padding: const EdgeInsets.all(7),
       child: SizedBox(
-        width: 88,
-        height: 64,
-        child: OutlinedButton(
+        width: 84,
+        height: 68,
+        child: (primary ? FilledButton.new : FilledButton.tonal)(
           key: k,
+          style: FilledButton.styleFrom(
+            minimumSize: Size.zero,
+            padding: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(kRadiusM),
+            ),
+          ),
           onPressed: _busy ? null : onTap,
-          child: Text(label, style: const TextStyle(fontSize: 24)),
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600),
+          ),
         ),
       ),
+    );
+    final dots = Row(
+      key: const Key('pin_display'),
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var i = 0; i < 6; i++)
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            margin: const EdgeInsets.symmetric(horizontal: 7),
+            width: 16,
+            height: 16,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: i < _pin.length
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.surfaceContainerHighest,
+            ),
+          ),
+      ],
     );
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -172,12 +230,15 @@ class _PinScreenState extends ConsumerState<PinScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(_selected!.name, style: theme.textTheme.titleLarge),
-          const SizedBox(height: 16),
+          const SizedBox(height: 4),
           Text(
-            _pin.isEmpty ? 'PIN' : '•' * _pin.length,
-            key: const Key('pin_display'),
-            style: theme.textTheme.headlineMedium?.copyWith(letterSpacing: 6),
+            'Masukkan PIN',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
+          const SizedBox(height: 20),
+          dots,
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 12),
@@ -210,6 +271,7 @@ class _PinScreenState extends ConsumerState<PinScreen> {
                 'OK',
                 _pin.length >= 4 ? _submit : null,
                 k: const Key('pin_submit'),
+                primary: true,
               ),
             ],
           ),

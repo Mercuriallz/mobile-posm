@@ -64,7 +64,9 @@ class _QrisPanelState extends ConsumerState<QrisPanel> {
       _error = error;
     });
     widget.onBusyChanged(
-      p == QrisPhase.creating || p == QrisPhase.waiting || p == QrisPhase.saving,
+      p == QrisPhase.creating ||
+          p == QrisPhase.waiting ||
+          p == QrisPhase.saving,
     );
   }
 
@@ -81,11 +83,7 @@ class _QrisPanelState extends ConsumerState<QrisPanel> {
     try {
       final intent = await ref
           .read(paymentsApiProvider)
-          .createQris(
-            id: _intentId!,
-            outletId: outletId,
-            amount: widget.total,
-          );
+          .createQris(id: _intentId!, outletId: outletId, amount: widget.total);
       if (!mounted) return;
       _intent = intent;
       _set(QrisPhase.waiting);
@@ -142,7 +140,8 @@ class _QrisPanelState extends ConsumerState<QrisPanel> {
       if (mounted) {
         setState(() {
           _phase = QrisPhase.saving;
-          _error = 'Pembayaran sudah diterima, tetapi transaksi gagal disimpan: $e';
+          _error =
+              'Pembayaran sudah diterima, tetapi transaksi gagal disimpan: $e';
         });
       }
     }
@@ -184,7 +183,9 @@ class _QrisPanelState extends ConsumerState<QrisPanel> {
           const SizedBox(height: 12),
           FilledButton.icon(
             key: const Key('qris_create'),
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(56),
+            ),
             onPressed: _phase == QrisPhase.creating ? null : _start,
             icon: _phase == QrisPhase.creating
                 ? const SizedBox(
@@ -263,7 +264,9 @@ class _QrisPanelState extends ConsumerState<QrisPanel> {
           const SizedBox(height: 12),
           FilledButton(
             key: const Key('qris_new'),
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(56),
+            ),
             onPressed: _newAttempt,
             child: const Text('Buat QR baru'),
           ),

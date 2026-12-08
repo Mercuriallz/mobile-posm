@@ -41,7 +41,7 @@ class ProductBrowser extends ConsumerWidget {
                 padding: const EdgeInsets.all(12),
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 190,
-                  mainAxisExtent: kProductTileMinHeight + 16,
+                  mainAxisExtent: kProductTileMinHeight + 8,
                   mainAxisSpacing: 10,
                   crossAxisSpacing: 10,
                 ),
@@ -145,13 +145,23 @@ class _CategoryChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: ChoiceChip(
-        label: Text(label, style: const TextStyle(fontSize: 15)),
+        label: Text(
+          label,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: selected ? scheme.onPrimary : scheme.onSurface,
+          ),
+        ),
         selected: selected,
+        selectedColor: scheme.primary,
         onSelected: (_) => onTap(),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        side: selected ? BorderSide.none : null,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       ),
     );
   }
@@ -168,13 +178,12 @@ class ProductTile extends ConsumerWidget {
         ? 'mulai ${formatRupiah(product.price)}'
         : formatRupiah(product.price);
     return Card(
-      color: theme.colorScheme.surfaceContainerHighest,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         key: Key('product_${product.id}'),
         onTap: () => addProductToCart(context, ref, product),
         child: Padding(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -184,27 +193,41 @@ class ProductTile extends ConsumerWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
+                    height: 1.2,
                   ),
                 ),
               ),
+              const SizedBox(height: 6),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Expanded(
                     child: Text(
                       priceText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: theme.colorScheme.primary,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
                       ),
                     ),
                   ),
-                  if (product.needsConfiguration)
-                    Icon(
-                      Icons.tune,
-                      size: 16,
-                      color: theme.colorScheme.outline,
+                  const SizedBox(width: 6),
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primaryContainer,
+                      shape: BoxShape.circle,
                     ),
+                    child: Icon(
+                      product.needsConfiguration ? Icons.tune : Icons.add,
+                      size: 18,
+                      color: theme.colorScheme.onPrimaryContainer,
+                    ),
+                  ),
                 ],
               ),
             ],

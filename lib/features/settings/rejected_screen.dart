@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/providers.dart';
+import '../../core/widgets/ui.dart';
 
 /// Event yang ditolak server. Tersimpan lokal agar tidak hilang diam-diam; owner juga melihatnya
 /// lewat GET /sync/rejected.
@@ -30,10 +31,20 @@ class RejectedScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Ditolak server')),
       body: list.isEmpty
-          ? const Center(child: Text('Tidak ada.'))
+          ? const EmptyState(
+              icon: Icons.check_circle_outline,
+              title: 'Tidak ada data ditolak',
+              hint: 'Semua data yang dikirim diterima server.',
+            )
           : ListView.separated(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                12,
+                16,
+                16 + MediaQuery.viewPaddingOf(context).bottom,
+              ),
               itemCount: list.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
               itemBuilder: (_, i) {
                 final e = list[i];
                 String detail = '';
@@ -45,14 +56,21 @@ class RejectedScreen extends ConsumerWidget {
                 } on Object {
                   // payload tak terbaca: abaikan
                 }
-                return ListTile(
-                  leading: const Icon(Icons.error_outline),
-                  title: Text('${e.type} ${detail.isEmpty ? '' : '• $detail'}'),
-                  subtitle: Text(
-                    '${_reasons[e.reason] ?? e.reason ?? 'Ditolak'}'
-                    '${e.message == null ? '' : '\n${e.message}'}\n${fmt.format(e.rejectedAt.toLocal())}',
+                return Card(
+                  child: ListTile(
+                    leading: IconBadge(
+                      Icons.error_outline,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    title: Text(
+                      '${e.type} ${detail.isEmpty ? '' : '• $detail'}',
+                    ),
+                    subtitle: Text(
+                      '${_reasons[e.reason] ?? e.reason ?? 'Ditolak'}'
+                      '${e.message == null ? '' : '\n${e.message}'}\n${fmt.format(e.rejectedAt.toLocal())}',
+                    ),
+                    isThreeLine: true,
                   ),
-                  isThreeLine: true,
                 );
               },
             ),

@@ -91,18 +91,6 @@ class CartPanel extends ConsumerWidget {
             child: Row(
               children: [
                 Expanded(
-                  flex: 2,
-                  child: Tooltip(
-                    message: 'Belum tersedia (pesanan terbuka menyusul)',
-                    child: OutlinedButton(
-                      key: const Key('save_order'),
-                      onPressed: null,
-                      child: const Text('Simpan pesanan'),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
                   flex: 3,
                   child: FilledButton(
                     key: const Key('pay'),
@@ -150,74 +138,110 @@ class _CartLineTile extends ConsumerWidget {
       child: InkWell(
         onTap: () => _editLine(context, ref),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(line.name, style: theme.textTheme.titleSmall),
-                    if (line.detailText.isNotEmpty)
-                      Text(line.detailText, style: theme.textTheme.bodySmall),
-                    if (line.note.isNotEmpty)
-                      Text(
-                        'Catatan: ${line.note}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontStyle: FontStyle.italic,
-                        ),
-                      ),
-                    if (result.discount > 0)
-                      Text(
-                        'Diskon -${formatRupiah(result.discount)}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                    Text(
-                      '${formatRupiah(line.unitPrice)} x ${line.qty}',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Expanded(
+                    child: Text(
+                      line.name,
+                      style: theme.textTheme.titleSmall?.copyWith(fontSize: 16),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
                   Text(
                     formatRupiah(result.net),
-                    style: theme.textTheme.titleSmall,
+                    style: theme.textTheme.titleSmall?.copyWith(fontSize: 16),
                   ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton.outlined(
-                        key: Key('qty_minus_${line.id}'),
-                        tooltip: 'Kurangi',
-                        constraints: const BoxConstraints.tightFor(
-                          width: 48,
-                          height: 48,
+                ],
+              ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (line.detailText.isNotEmpty)
+                          Text(
+                            line.detailText,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        if (line.note.isNotEmpty)
+                          Text(
+                            'Catatan: ${line.note}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                        if (result.discount > 0)
+                          Text(
+                            'Diskon -${formatRupiah(result.discount)}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        Text(
+                          '${formatRupiah(line.unitPrice)} x ${line.qty}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                        onPressed: () => notifier.setQty(line.id, line.qty - 1),
-                        icon: Icon(
-                          line.qty == 1 ? Icons.delete_outline : Icons.remove,
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainer,
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          key: Key('qty_minus_${line.id}'),
+                          tooltip: 'Kurangi',
+                          constraints: const BoxConstraints.tightFor(
+                            width: 48,
+                            height: 48,
+                          ),
+                          onPressed: () =>
+                              notifier.setQty(line.id, line.qty - 1),
+                          icon: Icon(
+                            line.qty == 1 ? Icons.delete_outline : Icons.remove,
+                            color: line.qty == 1
+                                ? theme.colorScheme.error
+                                : null,
+                          ),
                         ),
-                      ),
-                      SizedBox(
-                        width: 32,
-                        child: Text('${line.qty}', textAlign: TextAlign.center),
-                      ),
-                      IconButton.outlined(
-                        key: Key('qty_plus_${line.id}'),
-                        tooltip: 'Tambah',
-                        constraints: const BoxConstraints.tightFor(
-                          width: 48,
-                          height: 48,
+                        SizedBox(
+                          width: 28,
+                          child: Text(
+                            '${line.qty}',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.titleMedium,
+                          ),
                         ),
-                        onPressed: () => notifier.setQty(line.id, line.qty + 1),
-                        icon: const Icon(Icons.add),
-                      ),
-                    ],
+                        IconButton(
+                          key: Key('qty_plus_${line.id}'),
+                          tooltip: 'Tambah',
+                          constraints: const BoxConstraints.tightFor(
+                            width: 48,
+                            height: 48,
+                          ),
+                          onPressed: () =>
+                              notifier.setQty(line.id, line.qty + 1),
+                          icon: const Icon(Icons.add),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -229,36 +253,14 @@ class _CartLineTile extends ConsumerWidget {
   }
 
   Future<void> _editLine(BuildContext context, WidgetRef ref) async {
-    final noteCtrl = TextEditingController(text: line.note);
     final notifier = ref.read(cartProvider.notifier);
-    final action = await showDialog<String>(
+    final result = await showDialog<({String action, String note})>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(line.name),
-        content: TextField(
-          controller: noteCtrl,
-          decoration: const InputDecoration(labelText: 'Catatan'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, 'diskon'),
-            child: const Text('Diskon item'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(96, 48)),
-            onPressed: () => Navigator.pop(ctx, 'simpan'),
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
+      builder: (_) => _EditLineDialog(name: line.name, note: line.note),
     );
-    final note = noteCtrl.text.trim();
-    noteCtrl.dispose();
-    if (action == null) return;
+    if (result == null) return;
+    final action = result.action;
+    final note = result.note;
     notifier.updateLine(line.id, note: note);
     if (action == 'diskon' && context.mounted) {
       final r = await showDiscountDialog(
@@ -274,5 +276,54 @@ class _CartLineTile extends ConsumerWidget {
         );
       }
     }
+  }
+}
+
+/// Memegang controller catatan sendiri supaya aman dibuang setelah animasi tutup selesai.
+class _EditLineDialog extends StatefulWidget {
+  const _EditLineDialog({required this.name, required this.note});
+  final String name;
+  final String note;
+
+  @override
+  State<_EditLineDialog> createState() => _EditLineDialogState();
+}
+
+class _EditLineDialogState extends State<_EditLineDialog> {
+  late final _note = TextEditingController(text: widget.note);
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  void _done(String action) =>
+      Navigator.pop(context, (action: action, note: _note.text.trim()));
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.name),
+      content: TextField(
+        controller: _note,
+        decoration: const InputDecoration(labelText: 'Catatan'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => _done('diskon'),
+          child: const Text('Diskon item'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(96, 48)),
+          onPressed: () => _done('simpan'),
+          child: const Text('Simpan'),
+        ),
+      ],
+    );
   }
 }

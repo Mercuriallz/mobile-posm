@@ -113,8 +113,10 @@ String indonesianMessageFor(String code, {String fallback = ''}) {
     'APPROVAL_INVALID': 'PIN manajer salah.',
     'ORDER_NOT_REFUNDABLE': 'Transaksi ini sudah di-refund.',
     'QRIS_NOT_FOUND': 'Tagihan QRIS tidak ditemukan.',
-    'IDEMPOTENCY_KEY_IN_USE': 'Permintaan sebelumnya masih diproses. Tunggu sebentar.',
-    'IDEMPOTENCY_KEY_REUSED': 'Permintaan tidak cocok dengan percobaan sebelumnya. Ulangi dari awal.',
+    'IDEMPOTENCY_KEY_IN_USE':
+        'Permintaan sebelumnya masih diproses. Tunggu sebentar.',
+    'IDEMPOTENCY_KEY_REUSED':
+        'Permintaan tidak cocok dengan percobaan sebelumnya. Ulangi dari awal.',
   };
   return map[code] ?? (fallback.isNotEmpty ? fallback : map['UNKNOWN']!);
 }

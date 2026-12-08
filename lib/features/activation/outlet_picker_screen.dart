@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/errors/app_exception.dart';
+import '../../core/widgets/ui.dart';
 import '../../data/api/dtos.dart';
 
 /// Pilih outlet dan beri nama perangkat; memicu POST /devices/register lalu sinkron awal.
@@ -136,11 +137,15 @@ class _OutletPickerScreenState extends ConsumerState<OutletPickerScreen> {
                       }
                       final list = snap.data!;
                       if (list.isEmpty) {
-                        return const Center(
-                          child: Text('Belum ada outlet untuk akun ini.'),
+                        return const EmptyState(
+                          icon: Icons.storefront_outlined,
+                          title: 'Belum ada outlet untuk akun ini',
                         );
                       }
                       return ListView.separated(
+                        padding: EdgeInsets.only(
+                          bottom: MediaQuery.viewPaddingOf(context).bottom,
+                        ),
                         itemCount: list.length,
                         separatorBuilder: (_, _) => const SizedBox(height: 8),
                         itemBuilder: (context, i) {
@@ -150,7 +155,9 @@ class _OutletPickerScreenState extends ConsumerState<OutletPickerScreen> {
                             child: ListTile(
                               key: Key('outlet_${o.code}'),
                               minVerticalPadding: 16,
-                              leading: const Icon(Icons.store),
+                              leading: const IconBadge(
+                                Icons.storefront_outlined,
+                              ),
                               title: Text(o.name),
                               subtitle: Text(
                                 [

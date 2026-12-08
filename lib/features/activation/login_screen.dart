@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:go_router/go_router.dart';
 
 import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../core/errors/app_exception.dart';
+import '../../core/widgets/ui.dart';
 
 /// Login pemilik/manajer dengan email/HP + kata sandi: untuk aktivasi perangkat (lalu pilih outlet ->
 /// POST /devices/register) atau masuk langsung di perangkat yang sudah aktif. Kasir masuk lewat PIN.
@@ -65,11 +65,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Icon(
-                      Icons.point_of_sale,
-                      size: 64,
-                      color: theme.colorScheme.primary,
-                    ),
+                    const HeroIcon(Icons.point_of_sale),
                     const SizedBox(height: 12),
                     Text(
                       activated

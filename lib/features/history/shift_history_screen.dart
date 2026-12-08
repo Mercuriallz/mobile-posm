@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 
 import '../../app/providers.dart';
 import '../../core/money/rupiah.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/ui.dart';
 import '../../data/db/app_database.dart';
 import '../receipt/send_receipt_dialog.dart';
 import 'refund_dialog.dart';
@@ -20,7 +22,10 @@ class ShiftHistoryScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Transaksi shift ini')),
       body: shift == null
-          ? const Center(child: Text('Tidak ada shift terbuka.'))
+          ? const EmptyState(
+              icon: Icons.lock_clock,
+              title: 'Tidak ada shift terbuka',
+            )
           : StreamBuilder<Set<String>>(
               stream: repo.watchRefundedOrderIds(),
               builder: (context, refundedSnap) {
@@ -30,31 +35,83 @@ class ShiftHistoryScreen extends ConsumerWidget {
                   builder: (context, snap) {
                     final orders = snap.data ?? const <Order>[];
                     if (orders.isEmpty) {
-                      return const Center(child: Text('Belum ada transaksi.'));
+                      return const EmptyState(
+                        icon: Icons.receipt_long_outlined,
+                        title: 'Belum ada transaksi',
+                        hint: 'Transaksi shift ini akan muncul di sini.',
+                      );
                     }
                     return ListView.separated(
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        12,
+                        16,
+                        16 + MediaQuery.viewPaddingOf(context).bottom,
+                      ),
                       itemCount: orders.length,
-                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (_, i) {
                         final o = orders[i];
                         final isRefunded = refunded.contains(o.id);
-                        return ListTile(
-                          key: Key('order_${o.receiptNo}'),
-                          title: Text(o.receiptNo),
-                          subtitle: Text(
-                            fmt.format(o.completedAt.toLocal()) +
-                                (isRefunded ? ' · Di-refund' : ''),
+                        final theme = Theme.of(context);
+                        return Card(
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            key: Key('order_${o.receiptNo}'),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 6,
+                            ),
+                            title: Text(
+                              o.receiptNo,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontSize: 16,
+                              ),
+                            ),
+                            subtitle: Row(
+                              children: [
+                                Text(fmt.format(o.completedAt.toLocal())),
+                                if (isRefunded) ...[
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: theme.colorScheme.errorContainer,
+                                      borderRadius: BorderRadius.circular(
+                                        kRadiusS,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'Di-refund',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color:
+                                            theme.colorScheme.onErrorContainer,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            trailing: Text(
+                              formatRupiah(o.total),
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontSize: 16,
+                                decoration: isRefunded
+                                    ? TextDecoration.lineThrough
+                                    : null,
+                              ),
+                            ),
+                            onTap: () => showOrderActions(
+                              context,
+                              o,
+                              refunded: isRefunded,
+                            ),
                           ),
-                          trailing: Text(
-                            formatRupiah(o.total),
-                            style: isRefunded
-                                ? const TextStyle(
-                                    decoration: TextDecoration.lineThrough,
-                                  )
-                                : null,
-                          ),
-                          onTap: () =>
-                              showOrderActions(context, o, refunded: isRefunded),
                         );
                       },
                     );
@@ -76,19 +133,33 @@ Future<void> showOrderActions(
     context: context,
     showDragHandle: true,
     builder: (sheetContext) => SafeArea(
+      top: false,
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ListTile(
-            title: Text(order.receiptNo),
-            subtitle: Text(
-              refunded ? 'Sudah di-refund' : formatRupiah(order.total),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  order.receiptNo,
+                  style: Theme.of(sheetContext).textTheme.titleLarge,
+                ),
+                Text(
+                  refunded ? 'Sudah di-refund' : formatRupiah(order.total),
+                  style: Theme.of(sheetContext).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(sheetContext).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ),
-          ListTile(
+          InfoTile(
             key: const Key('action_send_receipt'),
-            leading: const Icon(Icons.send),
-            title: const Text('Kirim struk'),
+            icon: Icons.send_outlined,
+            title: 'Kirim struk',
             onTap: () {
               Navigator.pop(sheetContext);
               showSendReceiptDialog(
@@ -98,12 +169,12 @@ Future<void> showOrderActions(
               );
             },
           ),
-          ListTile(
+          InfoTile(
             key: const Key('action_refund'),
-            enabled: !refunded,
-            leading: const Icon(Icons.undo),
-            title: const Text('Refund'),
-            subtitle: refunded ? const Text('Sudah di-refund') : null,
+            icon: Icons.undo,
+            color: refunded ? null : Theme.of(sheetContext).colorScheme.error,
+            title: 'Refund',
+            subtitle: refunded ? 'Sudah di-refund' : null,
             onTap: refunded
                 ? null
                 : () async {
@@ -116,6 +187,7 @@ Future<void> showOrderActions(
                     }
                   },
           ),
+          const SizedBox(height: 8),
         ],
       ),
     ),

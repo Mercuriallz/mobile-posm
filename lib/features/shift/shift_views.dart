@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../core/money/rupiah.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/ui.dart';
 import '../../domain/shift_summary.dart';
 
 /// Pengganti layar kasir saat belum ada shift terbuka: modal awal tunai wajib diisi.
@@ -69,11 +71,7 @@ class _OpenShiftGateState extends ConsumerState<OpenShiftGate> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(
-                  Icons.lock_clock,
-                  size: 56,
-                  color: theme.colorScheme.primary,
-                ),
+                const HeroIcon(Icons.lock_clock),
                 const SizedBox(height: 12),
                 Text(
                   'Shift belum dibuka',
@@ -127,81 +125,102 @@ Future<bool> showCashMovementDialog(
   WidgetRef ref, {
   required bool isIn,
 }) async {
-  final amount = TextEditingController();
-  final reason = TextEditingController();
-  String? error;
   final ok = await showDialog<bool>(
     context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setState) => AlertDialog(
-        title: Text(isIn ? 'Kas masuk' : 'Kas keluar'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              key: const Key('movement_amount'),
-              controller: amount,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Jumlah',
-                prefixText: 'Rp ',
-              ),
+    builder: (_) => _CashMovementDialog(isIn: isIn),
+  );
+  return ok ?? false;
+}
+
+/// Pemilik controller teks: dibuang bersama dialog (setelah animasi tutup), bukan oleh pemanggil.
+class _CashMovementDialog extends ConsumerStatefulWidget {
+  const _CashMovementDialog({required this.isIn});
+  final bool isIn;
+
+  @override
+  ConsumerState<_CashMovementDialog> createState() =>
+      _CashMovementDialogState();
+}
+
+class _CashMovementDialogState extends ConsumerState<_CashMovementDialog> {
+  final _amount = TextEditingController();
+  final _reason = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final value = parseRupiah(_amount.text);
+    if (value < 1) return setState(() => _error = 'Jumlah harus lebih dari 0');
+    if (_reason.text.trim().isEmpty) {
+      return setState(() => _error = 'Alasan wajib diisi');
+    }
+    final shift = ref.read(openShiftProvider).value;
+    final user = ref.read(sessionProvider).value?.user;
+    if (shift == null || user == null) {
+      return setState(() => _error = 'Shift belum dibuka');
+    }
+    await ref
+        .read(shiftRepositoryProvider)
+        .addMovement(
+          shiftId: shift.id,
+          userId: user.id,
+          isIn: widget.isIn,
+          amount: value,
+          reason: _reason.text,
+        );
+    ref.read(pushControllerProvider.notifier).kick();
+    if (mounted) Navigator.pop(context, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.isIn ? 'Kas masuk' : 'Kas keluar'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            key: const Key('movement_amount'),
+            controller: _amount,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Jumlah',
+              prefixText: 'Rp ',
             ),
-            const SizedBox(height: 8),
-            TextField(
-              key: const Key('movement_reason'),
-              controller: reason,
-              maxLength: 200,
-              decoration: const InputDecoration(labelText: 'Alasan'),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            key: const Key('movement_reason'),
+            controller: _reason,
+            maxLength: 200,
+            decoration: const InputDecoration(labelText: 'Alasan'),
+          ),
+          if (_error != null)
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
-            if (error != null)
-              Text(
-                error!,
-                style: TextStyle(color: Theme.of(ctx).colorScheme.error),
-              ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            key: const Key('movement_save'),
-            onPressed: () async {
-              final value = parseRupiah(amount.text);
-              if (value < 1) {
-                return setState(() => error = 'Jumlah harus lebih dari 0');
-              }
-              if (reason.text.trim().isEmpty) {
-                return setState(() => error = 'Alasan wajib diisi');
-              }
-              final shift = ref.read(openShiftProvider).value;
-              final user = ref.read(sessionProvider).value?.user;
-              if (shift == null || user == null) {
-                return setState(() => error = 'Shift belum dibuka');
-              }
-              await ref
-                  .read(shiftRepositoryProvider)
-                  .addMovement(
-                    shiftId: shift.id,
-                    userId: user.id,
-                    isIn: isIn,
-                    amount: value,
-                    reason: reason.text,
-                  );
-              ref.read(pushControllerProvider.notifier).kick();
-              if (ctx.mounted) Navigator.pop(ctx, true);
-            },
-            child: const Text('Simpan'),
-          ),
         ],
       ),
-    ),
-  );
-  amount.dispose();
-  reason.dispose();
-  return ok ?? false;
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          key: const Key('movement_save'),
+          onPressed: _save,
+          child: const Text('Simpan'),
+        ),
+      ],
+    );
+  }
 }
 
 class _SummaryRows extends StatelessWidget {
@@ -375,10 +394,20 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen> {
                 final s = ref.watch(shiftSummaryProvider(shift.id)).value;
                 final counted = parseRupiah(_counted.text);
                 return ListView(
-                  padding: const EdgeInsets.all(20),
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    16,
+                    16,
+                    24 + MediaQuery.viewPaddingOf(context).bottom,
+                  ),
                   children: [
                     if (s != null)
-                      _SummaryRows(s)
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: _SummaryRows(s),
+                        ),
+                      )
                     else
                       const LinearProgressIndicator(),
                     const SizedBox(height: 16),
@@ -398,6 +427,14 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen> {
                         child: Text(
                           'Selisih ${formatRupiah(counted - s.expectedCash)}',
                           key: const Key('preview_difference'),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: counted == s.expectedCash
+                                ? successColor
+                                : (counted < s.expectedCash
+                                      ? theme.colorScheme.error
+                                      : warningColor),
+                          ),
                         ),
                       ),
                     const SizedBox(height: 8),
