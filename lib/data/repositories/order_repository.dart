@@ -35,6 +35,67 @@ class OrderRepository {
     required String deviceId,
     required String deviceCode,
     String? note,
+  }) => _createOrder(
+    deviceId: deviceId,
+    build: (orderId, paymentId, receiptNo, now) => CompletedOrder.cash(
+      orderId: orderId,
+      paymentId: paymentId,
+      receiptNo: receiptNo,
+      shiftId: shiftId,
+      cashierId: cashierId,
+      occurredAt: now,
+      lines: lines,
+      calc: calc,
+      cashReceived: cashReceived,
+      note: note,
+    ),
+    outletCode: outletCode,
+    deviceCode: deviceCode,
+  );
+
+  /// Buat order yang dibayar QRIS. [qrisIntentId] HARUS tagihan yang sudah PAID di server
+  /// (server menolak event dengan tagihan belum lunas, nominal beda, atau yang sudah dipakai order lain).
+  /// Seperti order tunai: nomor struk, baris, pembayaran, dan event outbox dalam satu transaksi.
+  Future<CompletedOrder> createQrisOrder({
+    required List<OrderLineInput> lines,
+    required CalcResult calc,
+    required String qrisIntentId,
+    required String cashierId,
+    required String? shiftId,
+    required String outletCode,
+    required String deviceId,
+    required String deviceCode,
+    String? note,
+  }) => _createOrder(
+    deviceId: deviceId,
+    build: (orderId, paymentId, receiptNo, now) => CompletedOrder.qris(
+      orderId: orderId,
+      paymentId: paymentId,
+      receiptNo: receiptNo,
+      shiftId: shiftId,
+      cashierId: cashierId,
+      occurredAt: now,
+      lines: lines,
+      calc: calc,
+      qrisIntentId: qrisIntentId,
+      note: note,
+    ),
+    outletCode: outletCode,
+    deviceCode: deviceCode,
+  );
+
+  /// Satu transaksi: nomor struk berikutnya + order + event outbox.
+  Future<CompletedOrder> _createOrder({
+    required String deviceId,
+    required String outletCode,
+    required String deviceCode,
+    required CompletedOrder Function(
+      String orderId,
+      String paymentId,
+      String receiptNo,
+      DateTime now,
+    )
+    build,
   }) {
     return _db.transaction(() async {
       final key = receiptCounterKey(deviceId);
@@ -49,21 +110,15 @@ class OrderRepository {
           );
 
       final now = _clock();
-      final order = CompletedOrder.cash(
-        orderId: _newId(),
-        paymentId: _newId(),
-        receiptNo: formatReceiptNo(
+      final order = build(
+        _newId(),
+        _newId(),
+        formatReceiptNo(
           outletCode: outletCode,
           deviceCode: deviceCode,
           sequence: seq,
         ),
-        shiftId: shiftId,
-        cashierId: cashierId,
-        occurredAt: now,
-        lines: lines,
-        calc: calc,
-        cashReceived: cashReceived,
-        note: note,
+        now,
       );
       await _insert(order);
       await _outbox.enqueue(
@@ -138,6 +193,8 @@ class OrderRepository {
               amount: p.amount,
               cashReceived: Value(p.cashReceived),
               changeGiven: Value(p.changeGiven),
+              qrisIntentId: Value(p.qrisIntentId),
+              reference: Value(p.reference),
             ),
           );
     }
@@ -148,6 +205,70 @@ class OrderRepository {
             ..where((t) => t.shiftId.equals(shiftId))
             ..orderBy([(t) => OrderingTerm.desc(t.completedAt)]))
           .watch();
+
+  Future<Order?> findOrder(String orderId) => (_db.select(
+    _db.orders,
+  )..where((t) => t.id.equals(orderId))).getSingleOrNull();
+
+  Future<List<Payment>> paymentsOf(String orderId) => (_db.select(
+    _db.payments,
+  )..where((t) => t.orderId.equals(orderId))).get();
+
+  /// Uang tunai yang masuk laci dari order ini (jumlah pembayaran CASH, tanpa kembalian).
+  Future<int> cashPaidOf(String orderId) async => (await paymentsOf(
+    orderId,
+  )).where((p) => p.method == 'CASH').fold<int>(0, (s, p) => s + p.amount);
+
+  /// Id order yang sudah di-refund (untuk menandai daftar riwayat).
+  Stream<Set<String>> watchRefundedOrderIds() => _db
+      .select(_db.refunds)
+      .watch()
+      .map((rows) => {for (final r in rows) r.orderId});
+
+  Future<bool> isRefunded(String orderId) async =>
+      await (_db.select(
+        _db.refunds,
+      )..where((t) => t.orderId.equals(orderId))).getSingleOrNull() !=
+      null;
+
+  /// True bila event `order.completed` order ini masih menunggu dikirim (belum ada di server).
+  /// Refund dan kirim struk butuh order sudah tersinkron, jadi UI memakai ini untuk memberi pesan yang jelas.
+  Future<bool> isPendingSync(String orderId) async {
+    final rows =
+        await (_db.select(_db.outbox)..where(
+              (t) => t.type.equals('order.completed') & t.payload.like('%$orderId%'),
+            ))
+            .get();
+    return rows.any((r) => r.payload.contains('"orderId":"$orderId"'));
+  }
+
+  /// Catat refund yang sudah diterima server, supaya riwayat dan kas shift ikut berubah.
+  /// [shiftId] = shift aktif saat uang dikembalikan. Idempoten per order (refund penuh, satu kali).
+  Future<void> recordRefund({
+    required String refundId,
+    required String orderId,
+    required String? shiftId,
+    required int amount,
+    required int cashAmount,
+    required String reason,
+    required String approvedById,
+  }) async {
+    await _db
+        .into(_db.refunds)
+        .insert(
+          RefundsCompanion.insert(
+            id: refundId,
+            orderId: orderId,
+            shiftId: Value(shiftId),
+            amount: amount,
+            cashAmount: cashAmount,
+            reason: reason,
+            approvedById: approvedById,
+            refundedAt: _clock(),
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+  }
 
   Future<int> countOrders() async {
     final c = _db.orders.id.count();

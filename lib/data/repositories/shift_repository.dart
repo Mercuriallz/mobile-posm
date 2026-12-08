@@ -137,6 +137,9 @@ class ShiftRepository {
     final moves = await (_db.select(
       _db.cashMovements,
     )..where((m) => m.shiftId.equals(shiftId))).get();
+    final refunds = await (_db.select(
+      _db.refunds,
+    )..where((r) => r.shiftId.equals(shiftId))).get();
     return ShiftSummary.compute(
       openingCash: shift.openingCash,
       orders: [
@@ -150,6 +153,9 @@ class ShiftRepository {
           ),
       ],
       movements: [for (final m in moves) (type: m.type, amount: m.amount)],
+      refunds: [
+        for (final r in refunds) (amount: r.amount, cashAmount: r.cashAmount),
+      ],
       countedCash: countedCash ?? shift.closingCash,
     );
   }
@@ -157,7 +163,13 @@ class ShiftRepository {
   Stream<ShiftSummary?> watchSummary(String shiftId) {
     final trigger = _db.customSelect(
       'SELECT 1',
-      readsFrom: {_db.shifts, _db.orders, _db.payments, _db.cashMovements},
+      readsFrom: {
+        _db.shifts,
+        _db.orders,
+        _db.payments,
+        _db.cashMovements,
+        _db.refunds,
+      },
     );
     return trigger.watch().asyncMap((_) => summary(shiftId));
   }

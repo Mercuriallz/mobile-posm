@@ -234,6 +234,8 @@ class _SummaryRows extends StatelessWidget {
         row('Penjualan tunai', s.cashSales, key: const Key('sum_cash_sales')),
         row('Kas masuk', s.cashIn, key: const Key('sum_in')),
         row('Kas keluar', s.cashOut, key: const Key('sum_out')),
+        if (s.refundCash > 0)
+          row('Refund tunai', s.refundCash, key: const Key('sum_refund_cash')),
         const Divider(),
         row(
           'Seharusnya di laci',
@@ -246,6 +248,19 @@ class _SummaryRows extends StatelessWidget {
           s.totalSales,
           key: const Key('sum_total_sales'),
         ),
+        if (s.refundCount > 0) ...[
+          row(
+            'Refund (${s.refundCount} transaksi)',
+            s.refundTotal,
+            key: const Key('sum_refund_total'),
+          ),
+          row(
+            'Penjualan bersih',
+            s.netSales,
+            key: const Key('sum_net_sales'),
+            bold: true,
+          ),
+        ],
       ],
     );
   }

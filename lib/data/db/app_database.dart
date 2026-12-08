@@ -25,6 +25,7 @@ part 'app_database.g.dart';
     CashMovements,
     Outbox,
     RejectedEvents,
+    Refunds,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -37,13 +38,14 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.forTesting(QueryExecutor e) => AppDatabase(e);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
       await m.createAll();
       await _createIndexes();
+      await _createRefundIndexes();
     },
     onUpgrade: (m, from, to) async {
       // Setiap kenaikan schemaVersion WAJIB punya langkah + test migrasi.
@@ -58,6 +60,16 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(outbox);
         await m.createTable(rejectedEvents);
         await _createIndexes();
+      }
+      if (from < 3) {
+        // Tahap 5: pembayaran non-tunai (QRIS/EDC) dan refund.
+        // Dari v1, tabel payments baru saja dibuat di langkah atas dengan kolom terbaru: jangan tambah dua kali.
+        if (from >= 2) {
+          await m.addColumn(payments, payments.qrisIntentId);
+          await m.addColumn(payments, payments.reference);
+        }
+        await m.createTable(refunds);
+        await _createRefundIndexes();
       }
     },
     beforeOpen: (details) async {
@@ -90,8 +102,19 @@ class AppDatabase extends _$AppDatabase {
     await customStatement(
       'CREATE INDEX IF NOT EXISTS idx_outbox_status ON outbox (status, seq)',
     );
+
     await customStatement(
       'CREATE INDEX IF NOT EXISTS idx_outlet_prices_outlet ON outlet_prices (outlet_id, product_id)',
+    );
+  }
+
+  Future<void> _createRefundIndexes() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_refunds_shift ON refunds (shift_id)',
+    );
+    // Satu order paling banyak satu refund (refund penuh).
+    await customStatement(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_refunds_order ON refunds (order_id)',
     );
   }
 }

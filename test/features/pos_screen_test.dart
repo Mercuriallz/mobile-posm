@@ -7,11 +7,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_pos/app/providers.dart';
 import 'package:mobile_pos/core/config/app_config.dart';
 import 'package:mobile_pos/data/api/dtos.dart';
+import 'package:mobile_pos/data/api/payment_dtos.dart';
 import 'package:mobile_pos/data/api/sync_dtos.dart';
 import 'package:mobile_pos/data/api/token_storage.dart';
 import 'package:mobile_pos/data/db/app_database.dart';
 import 'package:mobile_pos/data/repositories/session_repository.dart';
 import 'package:mobile_pos/features/pos/pos_screen.dart';
+
+import '../support/fakes.dart';
 
 const _outlet = OutletDto(
   id: 'o1',
@@ -111,6 +114,7 @@ Future<void> _pump(
   AppDatabase db, {
   required Size size,
   bool online = true,
+  FakePaymentsApi? payments,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -125,6 +129,7 @@ Future<void> _pump(
           const AppConfig(flavor: Flavor.dev, baseUrl: 'http://x'),
         ),
         tokenStorageProvider.overrideWithValue(storage),
+        if (payments != null) paymentsApiProvider.overrideWithValue(payments),
         connectivityCheckProvider.overrideWithValue(
           () async => [
             online ? ConnectivityResult.wifi : ConnectivityResult.none,
@@ -290,6 +295,63 @@ void main() {
       ); // chip ringkas di HP: angka saja
       expect(find.text('2'), findsOneWidget);
 
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'bayar QRIS: tagihan dibuat, QR tampil, lunas dari server -> order QRIS tersimpan dengan qrisIntentId + outbox',
+    (tester) async {
+      final api = FakePaymentsApi()
+        ..statuses = [QrisStatus.pending, QrisStatus.paid];
+      await _pump(tester, db, size: const Size(400, 800), payments: api);
+      await tester.tap(find.byKey(const Key('product_p-air')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('open_cart')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('pay')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('method_qris')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('cash_input')), findsNothing);
+      expect(find.byKey(const Key('pay_finish')), findsNothing);
+      await tester.tap(find.byKey(const Key('qris_create')));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const Key('qris_qr')), findsOneWidget);
+      expect(api.created.single.amount, 5550);
+      // Selama menunggu, metode tidak bisa diganti dan sheet tidak bisa tertutup tak sengaja.
+      expect(
+        tester
+            .widget<SegmentedButton<bool>>(find.byKey(const Key('method_toggle')))
+            .onSelectionChanged,
+        isNull,
+      );
+
+      await tester.pump(const Duration(milliseconds: 2500));
+      await tester.pump();
+      expect(find.byKey(const Key('qris_waiting')), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 2500));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('payment_success')), findsOneWidget);
+      expect(find.byKey(const Key('success_qris')), findsOneWidget);
+      expect(find.byKey(const Key('success_change')), findsNothing);
+      expect(find.byKey(const Key('send_receipt')), findsOneWidget);
+
+      final pay = (await db.select(db.payments).get()).single;
+      expect(pay.method, 'QRIS');
+      expect(pay.qrisIntentId, api.created.single.id);
+      expect(pay.amount, 5550);
+      final out = await db.select(db.outbox).get();
+      expect(out.map((e) => e.type), ['shift.opened', 'order.completed']);
+      expect(out.last.payload, contains(api.created.single.id));
+
+      await tester.tap(find.byKey(const Key('new_transaction')));
+      await tester.pumpAndSettle();
+      expect(find.text('Keranjang (0)'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
     },

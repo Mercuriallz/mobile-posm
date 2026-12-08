@@ -58,6 +58,8 @@ class CompletedPayment {
     required this.amount,
     this.cashReceived,
     this.changeGiven,
+    this.qrisIntentId,
+    this.reference,
   });
   final String id;
 
@@ -66,6 +68,12 @@ class CompletedPayment {
   final int amount;
   final int? cashReceived;
   final int? changeGiven;
+
+  /// QRIS: id tagihan yang sudah PAID di server. Wajib untuk metode QRIS (server menolak tanpa ini).
+  final String? qrisIntentId;
+
+  /// CARD/OTHER: nomor approval EDC / referensi manual.
+  final String? reference;
 }
 
 class CompletedOrder {
@@ -123,14 +131,7 @@ class CompletedOrder {
     if (cashReceived < calc.total) {
       throw StateError('Uang diterima kurang dari total');
     }
-    final items = [
-      for (var i = 0; i < lines.length; i++)
-        CompletedItem(
-          input: lines[i],
-          discount: calc.lines[i].discount,
-          lineTotal: calc.lines[i].net,
-        ),
-    ];
+    final items = _itemsOf(lines, calc);
     final order = CompletedOrder(
       orderId: orderId,
       receiptNo: receiptNo,
@@ -159,6 +160,68 @@ class CompletedOrder {
     order.assertConsistent();
     return order;
   }
+
+  /// Order QRIS: seluruh total dibayar lewat satu tagihan QRIS yang sudah lunas di server.
+  /// [calc.lines] harus searah dengan [lines]. Melempar [StateError] bila angka tidak konsisten.
+  factory CompletedOrder.qris({
+    required String orderId,
+    required String paymentId,
+    required String receiptNo,
+    required String? shiftId,
+    required String cashierId,
+    required DateTime occurredAt,
+    required List<OrderLineInput> lines,
+    required CalcResult calc,
+    required String qrisIntentId,
+    String? note,
+  }) {
+    if (lines.isEmpty || lines.length != calc.lines.length) {
+      throw StateError('Baris order tidak sesuai hasil hitung');
+    }
+    if (qrisIntentId.isEmpty) throw StateError('qrisIntentId wajib untuk QRIS');
+    final order = CompletedOrder(
+      orderId: orderId,
+      receiptNo: receiptNo,
+      shiftId: shiftId,
+      cashierId: cashierId,
+      occurredAt: occurredAt,
+      subtotal: calc.subtotal,
+      discountTotal: calc.discountTotal,
+      serviceTotal: calc.service,
+      taxTotal: calc.tax,
+      taxInclusive: calc.taxInclusive,
+      roundingTotal: calc.rounding,
+      total: calc.total,
+      note: note,
+      items: _itemsOf(lines, calc),
+      payments: [
+        CompletedPayment(
+          id: paymentId,
+          method: 'QRIS',
+          amount: calc.total,
+          qrisIntentId: qrisIntentId,
+        ),
+      ],
+    );
+    order.assertConsistent();
+    return order;
+  }
+
+  static List<CompletedItem> _itemsOf(
+    List<OrderLineInput> lines,
+    CalcResult calc,
+  ) => [
+    for (var i = 0; i < lines.length; i++)
+      CompletedItem(
+        input: lines[i],
+        discount: calc.lines[i].discount,
+        lineTotal: calc.lines[i].net,
+      ),
+  ];
+
+  /// Uang tunai yang masuk laci dari order ini (jumlah pembayaran CASH, tanpa kembalian).
+  int get cashPaid =>
+      payments.where((p) => p.method == 'CASH').fold(0, (s, p) => s + p.amount);
 
   /// Rumus yang sama dengan pemeriksaan server (TOTAL_MISMATCH / PAYMENT_MISMATCH).
   void assertConsistent() {
@@ -233,6 +296,8 @@ class CompletedOrder {
           'amount': p.amount,
           if (p.cashReceived != null) 'cashReceived': p.cashReceived,
           if (p.changeGiven != null) 'changeGiven': p.changeGiven,
+          if (p.qrisIntentId != null) 'qrisIntentId': p.qrisIntentId,
+          if (p.reference != null) 'reference': p.reference,
         },
     ],
   };

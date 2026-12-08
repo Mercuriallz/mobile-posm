@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import '../../core/errors/app_exception.dart';
 import 'auth_interceptor.dart';
 import 'dtos.dart';
+import 'payment_dtos.dart';
 import 'sync_dtos.dart';
 
 /// Pembungkus tipis endpoint yang SUDAH ADA di backend (Tahap 1-2).
@@ -22,7 +23,44 @@ abstract interface class SyncApi {
   });
 }
 
-class BackendApi implements SyncApi {
+/// Endpoint Tahap 5 yang butuh koneksi (QRIS, refund, struk). Dipisah supaya UI/test cukup memalsukan ini.
+///
+/// [idempotencyKey] wajib untuk refund dan kirim struk: pakai SATU kunci per aksi pengguna dan pakai ulang saat
+/// mengulang karena timeout/jaringan putus (server memutar ulang respons pertama, tidak menjalankan dua kali).
+abstract interface class PaymentsApi {
+  /// POST /payments/qris. Idempoten menurut [id]: kirim ulang id yang sama mengembalikan tagihan yang sama.
+  Future<QrisIntentDto> createQris({
+    required String id,
+    required String outletId,
+    required int amount,
+  });
+
+  /// GET /payments/:id/status.
+  Future<QrisIntentDto> qrisStatus(String id);
+
+  /// POST /payments/:id/sandbox-pay: hanya server dengan provider sandbox di luar produksi (selain itu 404).
+  /// Dipakai tombol simulasi di flavor dev untuk melunasi QRIS tanpa uang sungguhan.
+  Future<QrisIntentDto> sandboxPay(String id);
+
+  /// POST /orders/:id/refund. [pin] milik [approverId] (manajer) diperiksa server.
+  Future<RefundResultDto> refundOrder({
+    required String orderId,
+    required String approverId,
+    required String pin,
+    required String reason,
+    required String idempotencyKey,
+    String? shiftId,
+  });
+
+  /// POST /receipts/:orderId/send. [target] = email atau nomor HP.
+  Future<ReceiptSendDto> sendReceipt({
+    required String orderId,
+    required String target,
+    required String idempotencyKey,
+  });
+}
+
+class BackendApi implements SyncApi, PaymentsApi {
   BackendApi(this._dio);
   final Dio _dio;
 
@@ -159,5 +197,68 @@ class BackendApi implements SyncApi {
       for (final r in res.data!['results'] as List<dynamic>)
         PushResult.fromJson(r as Map<String, dynamic>),
     ];
+  });
+
+  @override
+  Future<QrisIntentDto> createQris({
+    required String id,
+    required String outletId,
+    required int amount,
+  }) => _guard(() async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/payments/qris',
+      data: {'id': id, 'outletId': outletId, 'amount': amount},
+    );
+    return QrisIntentDto.fromJson(res.data!);
+  });
+
+  @override
+  Future<QrisIntentDto> qrisStatus(String id) => _guard(() async {
+    final res = await _dio.get<Map<String, dynamic>>('/payments/$id/status');
+    return QrisIntentDto.fromJson(res.data!);
+  });
+
+  @override
+  Future<RefundResultDto> refundOrder({
+    required String orderId,
+    required String approverId,
+    required String pin,
+    required String reason,
+    required String idempotencyKey,
+    String? shiftId,
+  }) => _guard(() async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/orders/$orderId/refund',
+      data: {
+        'approverId': approverId,
+        'pin': pin,
+        'reason': reason,
+        'shiftId': ?shiftId,
+      },
+      options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+    );
+    return RefundResultDto.fromJson(res.data!);
+  });
+
+  @override
+  Future<ReceiptSendDto> sendReceipt({
+    required String orderId,
+    required String target,
+    required String idempotencyKey,
+  }) => _guard(() async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/receipts/$orderId/send',
+      data: {'target': target},
+      options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+    );
+    return ReceiptSendDto.fromJson(res.data!);
+  });
+
+  @override
+  Future<QrisIntentDto> sandboxPay(String id) => _guard(() async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/payments/$id/sandbox-pay',
+    );
+    return QrisIntentDto.fromJson(res.data!);
   });
 }

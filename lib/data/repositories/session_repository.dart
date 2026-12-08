@@ -168,6 +168,14 @@ class SessionRepository {
         );
   }
 
+  /// Staf aktif yang boleh menyetujui refund (manajer/pemilik) di outlet ini.
+  Future<List<StaffMember>> approvers() =>
+      (_db.select(_db.staffMembers)
+            ..where((t) => t.isActive.equals(true))
+            ..where((t) => t.role.isIn(const ['MANAGER', 'OWNER']))
+            ..orderBy([(t) => OrderingTerm.asc(t.name)]))
+          .get();
+
   Future<StaffMember?> staffById(String id) => (_db.select(
     _db.staffMembers,
   )..where((t) => t.id.equals(id))).getSingleOrNull();

@@ -199,6 +199,13 @@ class Payments extends Table {
   IntColumn get cashReceived => integer().nullable()();
   IntColumn get changeGiven => integer().nullable()();
 
+
+  /// QRIS: tagihan di server yang sudah lunas dan dipakai membayar order ini.
+  TextColumn get qrisIntentId => text().nullable()();
+
+  /// CARD/OTHER: nomor approval EDC atau referensi manual.
+  TextColumn get reference => text().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
@@ -253,6 +260,24 @@ class RejectedEvents extends Table {
   TextColumn get message => text().nullable()();
   TextColumn get payload => text()();
   DateTimeColumn get rejectedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Refund penuh sebuah order (dicatat lokal setelah server menerima refund).
+/// `cashAmount` = uang tunai yang keluar dari laci; dipakai ringkasan kas shift tempat refund dibayar.
+class Refunds extends Table {
+  TextColumn get id => text()();
+  TextColumn get orderId => text().references(Orders, #id)();
+
+  /// Shift yang aktif saat uang dikembalikan (bukan shift penjualan).
+  TextColumn get shiftId => text().nullable()();
+  IntColumn get amount => integer()();
+  IntColumn get cashAmount => integer()();
+  TextColumn get reason => text()();
+  TextColumn get approvedById => text()();
+  DateTimeColumn get refundedAt => dateTime()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};

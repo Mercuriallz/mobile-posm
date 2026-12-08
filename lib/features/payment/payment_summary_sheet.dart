@@ -7,14 +7,18 @@ import '../../domain/completed_order.dart';
 import '../../domain/transaction_calculator.dart';
 import '../pos/cart_state.dart';
 import '../pos/totals_view.dart';
+import '../receipt/send_receipt_dialog.dart';
+import 'qris_panel.dart';
 
-/// Pembayaran tunai. Mengembalikan [CompletedOrder] bila order tersimpan, null bila dibatalkan.
+/// Pembayaran tunai atau QRIS. Mengembalikan [CompletedOrder] bila order tersimpan, null bila dibatalkan.
 Future<CompletedOrder?> showPaymentSummary(BuildContext context) {
   return showModalBottomSheet<CompletedOrder>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
+    // Saat QRIS menunggu, sheet ditutup lewat tombol "Batalkan QRIS", bukan gestur yang tak sengaja.
+    enableDrag: false,
     builder: (_) => const PaymentSummarySheet(),
   );
 }
@@ -22,7 +26,9 @@ Future<CompletedOrder?> showPaymentSummary(BuildContext context) {
 /// Dialog sukses singkat setelah order tersimpan lokal.
 Future<void> showPaymentSuccess(BuildContext context, CompletedOrder order) {
   final theme = Theme.of(context);
-  final change = order.payments.first.changeGiven ?? 0;
+  final pay = order.payments.first;
+  final isQris = pay.method == 'QRIS';
+  final change = pay.changeGiven ?? 0;
   return showDialog<void>(
     context: context,
     barrierDismissible: false,
@@ -39,10 +45,13 @@ Future<void> showPaymentSuccess(BuildContext context, CompletedOrder order) {
           ),
           const SizedBox(height: 8),
           Text('Total ${formatRupiah(order.total)}'),
-          Text(
-            'Kembalian ${formatRupiah(change)}',
-            key: const Key('success_change'),
-          ),
+          if (isQris)
+            const Text('Dibayar QRIS', key: Key('success_qris'))
+          else
+            Text(
+              'Kembalian ${formatRupiah(change)}',
+              key: const Key('success_change'),
+            ),
           const SizedBox(height: 8),
           Text(
             'Tersimpan di perangkat dan dikirim otomatis saat online.',
@@ -51,6 +60,16 @@ Future<void> showPaymentSuccess(BuildContext context, CompletedOrder order) {
         ],
       ),
       actions: [
+        TextButton.icon(
+          key: const Key('send_receipt'),
+          onPressed: () => showSendReceiptDialog(
+            ctx,
+            orderId: order.orderId,
+            receiptNo: order.receiptNo,
+          ),
+          icon: const Icon(Icons.send),
+          label: const Text('Kirim struk'),
+        ),
         FilledButton(
           key: const Key('new_transaction'),
           style: FilledButton.styleFrom(minimumSize: const Size(160, 52)),
@@ -73,12 +92,45 @@ class PaymentSummarySheet extends ConsumerStatefulWidget {
 class _PaymentSummarySheetState extends ConsumerState<PaymentSummarySheet> {
   final _cash = TextEditingController();
   bool _busy = false;
+  bool _qris = false;
+  // true selama QRIS punya tagihan aktif: mencegah sheet tertutup dan uang pelanggan "menggantung".
+  bool _qrisBusy = false;
   String? _error;
 
   @override
   void dispose() {
     _cash.dispose();
     super.dispose();
+  }
+
+  /// Order QRIS disimpan setelah server menyatakan tagihan PAID. Melempar bila gagal (panel menawarkan "Simpan ulang").
+  Future<void> _finishQris(String qrisIntentId) async {
+    final session = await ref.read(sessionProvider.future);
+    final outlet = ref.read(activeOutletProvider).value;
+    final shift = ref.read(openShiftProvider).value;
+    final cart = ref.read(cartProvider);
+    if (session.deviceId == null ||
+        session.deviceCode == null ||
+        outlet == null ||
+        session.user == null ||
+        shift == null) {
+      throw StateError('Perangkat, kasir, atau shift belum siap');
+    }
+    final order = await ref
+        .read(orderRepositoryProvider)
+        .createQrisOrder(
+          lines: cart.toOrderLines(),
+          calc: ref.read(cartTotalsProvider),
+          qrisIntentId: qrisIntentId,
+          cashierId: session.user!.id,
+          shiftId: shift.id,
+          outletCode: outlet.code,
+          deviceId: session.deviceId!,
+          deviceCode: session.deviceCode!,
+        );
+    ref.read(cartProvider.notifier).clear();
+    ref.read(pushControllerProvider.notifier).kick();
+    if (mounted) Navigator.pop(context, order);
   }
 
   Future<void> _finish(int total, int tendered) async {
@@ -139,17 +191,51 @@ class _PaymentSummarySheetState extends ConsumerState<PaymentSummarySheet> {
         totals.total >= 0 &&
         ref.watch(cartProvider).lines.isNotEmpty &&
         cash.isEnough;
-    return Padding(
+    return PopScope(
+      canPop: !_qrisBusy,
+      child: Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Pembayaran tunai', style: theme.textTheme.titleLarge),
+            Text('Pembayaran', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 12),
+            SegmentedButton<bool>(
+              key: const Key('method_toggle'),
+              segments: const [
+                ButtonSegment(
+                  value: false,
+                  label: Text('Tunai', key: Key('method_cash')),
+                  icon: Icon(Icons.payments_outlined),
+                ),
+                ButtonSegment(
+                  value: true,
+                  label: Text('QRIS', key: Key('method_qris')),
+                  icon: Icon(Icons.qr_code_2),
+                ),
+              ],
+              selected: {_qris},
+              onSelectionChanged: _qrisBusy
+                  ? null
+                  : (v) => setState(() {
+                      _qris = v.first;
+                      _error = null;
+                    }),
+            ),
             const SizedBox(height: 12),
             TotalsView(totals: totals),
             const Divider(height: 32),
+            if (_qris)
+              QrisPanel(
+                total: totals.total,
+                onPaid: _finishQris,
+                onBusyChanged: (busy) {
+                  if (_qrisBusy != busy) setState(() => _qrisBusy = busy);
+                },
+              )
+            else ...[
             Text('Uang diterima', style: theme.textTheme.titleSmall),
             const SizedBox(height: 8),
             Wrap(
@@ -222,9 +308,11 @@ class _PaymentSummarySheetState extends ConsumerState<PaymentSummarySheet> {
                     )
                   : const Text('Selesai'),
             ),
+            ],
           ],
         ),
       ),
+    ),
     );
   }
 }

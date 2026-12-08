@@ -51,6 +51,10 @@ final backendApiProvider = Provider<BackendApi>(
 );
 
 /// API sinkron (di-override di test dengan fake).
+final paymentsApiProvider = Provider<PaymentsApi>(
+  (ref) => ref.watch(backendApiProvider),
+);
+
 final syncApiProvider = Provider<SyncApi>(
   (ref) => ref.watch(backendApiProvider),
 );
