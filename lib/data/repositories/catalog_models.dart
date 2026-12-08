@@ -10,11 +10,15 @@ class SellableProduct {
     required this.hasVariants,
     required this.hasModifiers,
     this.maxPrice,
+    this.imageUrl,
   });
 
   final String id;
   final String name;
   final String? categoryId;
+
+  /// Foto produk (URL publik dari server); null = tampil inisial.
+  final String? imageUrl;
 
   /// Harga efektif (termurah bila ada varian).
   final int price;

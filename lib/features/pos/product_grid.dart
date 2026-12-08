@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -41,7 +42,7 @@ class ProductBrowser extends ConsumerWidget {
                 padding: const EdgeInsets.all(12),
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 190,
-                  mainAxisExtent: kProductTileMinHeight + 8,
+                  mainAxisExtent: kProductTileMinHeight + 80,
                   mainAxisSpacing: 10,
                   crossAxisSpacing: 10,
                 ),
@@ -182,58 +183,115 @@ class ProductTile extends ConsumerWidget {
       child: InkWell(
         key: Key('product_${product.id}'),
         onTap: () => addProductToCart(context, ref, product),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(
-                  product.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    height: 1.2,
-                  ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: ProductPhoto(
+                url: product.imageUrl,
+                name: product.name,
+                badge: Icon(
+                  product.needsConfiguration ? Icons.tune : Icons.add,
+                  size: 18,
+                  color: theme.colorScheme.onPrimaryContainer,
                 ),
               ),
-              const SizedBox(height: 6),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Text(
-                      priceText,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: theme.colorScheme.primary,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                      ),
+                  Text(
+                    product.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primaryContainer,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      product.needsConfiguration ? Icons.tune : Icons.add,
-                      size: 18,
-                      color: theme.colorScheme.onPrimaryContainer,
+                  const SizedBox(height: 2),
+                  Text(
+                    priceText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
                     ),
                   ),
                 ],
               ),
-            ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Foto produk dengan cache disk (tetap tampil offline setelah pernah dimuat). Tanpa foto atau gagal
+/// dimuat: inisial nama di atas warna lembut. [badge] ditaruh di pojok kanan bawah.
+class ProductPhoto extends StatelessWidget {
+  const ProductPhoto({
+    super.key,
+    required this.url,
+    required this.name,
+    this.badge,
+  });
+  final String? url;
+  final String name;
+  final Widget? badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    Widget placeholder() => ColoredBox(
+      color: scheme.primaryContainer.withValues(alpha: 0.55),
+      child: Center(
+        child: Text(
+          name.trim().isEmpty
+              ? '?'
+              : name.trim().characters.first.toUpperCase(),
+          style: TextStyle(
+            fontSize: 34,
+            fontWeight: FontWeight.w800,
+            color: scheme.onPrimaryContainer.withValues(alpha: 0.6),
           ),
         ),
       ),
+    );
+    final u = url;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (u == null || u.isEmpty)
+          placeholder()
+        else
+          CachedNetworkImage(
+            imageUrl: u,
+            fit: BoxFit.cover,
+            fadeInDuration: const Duration(milliseconds: 150),
+            memCacheWidth: 400,
+            placeholder: (_, _) => placeholder(),
+            errorWidget: (_, _, _) => placeholder(),
+          ),
+        if (badge != null)
+          Positioned(
+            right: 8,
+            bottom: 8,
+            child: Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: badge,
+            ),
+          ),
+      ],
     );
   }
 }
