@@ -115,6 +115,8 @@ Future<CompletedOrder> _order(AppDatabase db) async {
 /// Tandai order sudah sampai di server (hapus dari outbox).
 Future<void> _markSynced(AppDatabase db) => db.delete(db.outbox).go();
 
+final launched = <Uri>[];
+
 Widget _app(AppDatabase db, FakePaymentsApi api, Widget home) {
   final storage = MemoryTokenStorage();
   return ProviderScope(
@@ -125,6 +127,10 @@ Widget _app(AppDatabase db, FakePaymentsApi api, Widget home) {
       ),
       tokenStorageProvider.overrideWithValue(storage),
       paymentsApiProvider.overrideWithValue(api),
+      externalLauncherProvider.overrideWithValue((uri) async {
+        launched.add(uri);
+        return true;
+      }),
       connectivityCheckProvider.overrideWithValue(
         () async => [ConnectivityResult.wifi],
       ),
@@ -555,6 +561,8 @@ void main() {
   group('SendReceiptDialog', () {
     late CompletedOrder order;
 
+    setUp(launched.clear);
+
     Future<void> open(
       WidgetTester t, {
       bool synced = true,
@@ -577,14 +585,46 @@ void main() {
     }
 
     testWidgets(
+      'nomor HP: membuka wa.me dengan teks struk, tanpa server walau belum sinkron',
+      (t) async {
+        await open(t, synced: false);
+        await t.enterText(
+          find.byKey(const Key('receipt_target')),
+          '0812-3456-7890',
+        );
+        await t.tap(find.byKey(const Key('receipt_send')));
+        await t.pumpAndSettle();
+        final uri = launched.single;
+        expect(uri.host, 'wa.me');
+        expect(uri.path, '/6281234567890');
+        final text = uri.queryParameters['text']!;
+        expect(text, contains('*Kopi Senja Pusat*'));
+        expect(text, contains(order.receiptNo));
+        expect(text, contains('2x Air  Rp 10.000'));
+        expect(text, contains('*Total: Rp 10.000*'));
+        expect(api.receipts, isEmpty);
+        expect(find.byKey(const Key('receipt_sent')), findsOneWidget);
+      },
+    );
+
+    testWidgets('nomor terlalu pendek ditolak', (t) async {
+      await open(t);
+      await t.enterText(find.byKey(const Key('receipt_target')), '0812');
+      await t.tap(find.byKey(const Key('receipt_send')));
+      await t.pumpAndSettle();
+      expect(launched, isEmpty);
+      expect(tester(t, const Key('receipt_error')), contains('valid'));
+    });
+
+    testWidgets(
       'terkirim: memanggil server dengan kunci dan menampilkan tujuan yang dinormalkan',
       (t) async {
         await open(t);
-        await t.enterText(find.byKey(const Key('receipt_target')), '0812');
+        await t.enterText(find.byKey(const Key('receipt_target')), 'a@b.id');
         await t.tap(find.byKey(const Key('receipt_send')));
         await t.pumpAndSettle();
         expect(api.receipts.single['orderId'], order.orderId);
-        expect(api.receipts.single['target'], '0812');
+        expect(api.receipts.single['target'], 'a@b.id');
         expect(api.receipts.single['key'], isNotEmpty);
         expect(find.byKey(const Key('receipt_sent')), findsOneWidget);
       },
@@ -594,7 +634,7 @@ void main() {
       'order belum tersinkron dan tetap tertahan: pesan jelas, server tidak dipanggil',
       (t) async {
         await open(t, synced: false);
-        await t.enterText(find.byKey(const Key('receipt_target')), '0812');
+        await t.enterText(find.byKey(const Key('receipt_target')), 'a@b.id');
         await t.tap(find.byKey(const Key('receipt_send')));
         await t.pump();
         await t.pump(const Duration(seconds: 2));
@@ -611,7 +651,7 @@ void main() {
       'jaringan putus memakai kunci sama; validasi gagal memakai kunci baru',
       (t) async {
         await open(t);
-        await t.enterText(find.byKey(const Key('receipt_target')), '0812');
+        await t.enterText(find.byKey(const Key('receipt_target')), 'a@b.id');
 
         api.receiptError = networkError;
         await t.tap(find.byKey(const Key('receipt_send')));

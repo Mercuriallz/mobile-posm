@@ -1,6 +1,9 @@
 import '../../domain/modifier_rules.dart';
 
 /// Produk siap tampil di grid kasir (sudah memperhitungkan harga/ketersediaan outlet).
+/// Status stok menurut server (resep + saldo outlet). Hanya peringatan: produk tetap bisa dijual.
+enum StockLevel { low, out }
+
 class SellableProduct {
   const SellableProduct({
     required this.id,
@@ -11,6 +14,7 @@ class SellableProduct {
     required this.hasModifiers,
     this.maxPrice,
     this.imageUrl,
+    this.isAvailable = true,
   });
 
   final String id;
@@ -27,6 +31,9 @@ class SellableProduct {
   final int? maxPrice;
   final bool hasVariants;
   final bool hasModifiers;
+
+  /// false = ditandai habis / tidak dijual di outlet ini.
+  final bool isAvailable;
 
   bool get needsConfiguration => hasVariants || hasModifiers;
 }

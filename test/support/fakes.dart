@@ -1,7 +1,9 @@
 import 'package:mobile_pos/core/errors/app_exception.dart';
+import 'package:mobile_pos/data/api/dtos.dart';
 import 'package:mobile_pos/data/api/endpoints.dart';
 import 'package:mobile_pos/data/api/payment_dtos.dart';
 import 'package:mobile_pos/data/api/sync_dtos.dart';
+import 'package:mobile_pos/data/repositories/catalog_models.dart';
 
 /// API sinkron palsu: merekam push, menyimulasikan server mati/error/penolakan.
 class FakeSyncApi implements SyncApi {
@@ -167,5 +169,34 @@ class FakePaymentsApi implements PaymentsApi {
     final err = receiptError;
     if (err != null) throw err;
     return ReceiptSendDto(channel: 'WHATSAPP', target: '62$target');
+  }
+}
+
+class FakeStockApi implements StockApi {
+  Map<String, StockLevel> statuses = const {};
+
+  /// Dilempar oleh setAvailability bila bukan null.
+  Object? error;
+  final List<({String productId, bool isAvailable})> calls = [];
+
+  @override
+  Future<Map<String, StockLevel>> productStatus(String outletId) async =>
+      statuses;
+
+  @override
+  Future<OutletPriceDto> setAvailability({
+    required String productId,
+    required String outletId,
+    required bool isAvailable,
+  }) async {
+    final e = error;
+    if (e != null) throw e;
+    calls.add((productId: productId, isAvailable: isAvailable));
+    return OutletPriceDto(
+      id: 'op-$productId',
+      outletId: outletId,
+      productId: productId,
+      isAvailable: isAvailable,
+    );
   }
 }

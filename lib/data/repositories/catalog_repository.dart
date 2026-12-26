@@ -28,10 +28,12 @@ class CatalogRepository {
     required String outletId,
     String? categoryId,
     String query = '',
+    bool includeUnavailable = false,
   }) {
     // Pemicu: query ringan yang membaca semua tabel terkait agar stream menyala ulang.
     final trigger = _db.customSelect(
-      'SELECT 1',
+      // SQL harus unik: drift berbagi satu stream untuk query yang teksnya sama (readsFrom ikut yang pertama).
+      'SELECT 1 AS trigger_catalog',
       readsFrom: {
         _db.products,
         _db.variants,
@@ -45,6 +47,7 @@ class CatalogRepository {
         outletId: outletId,
         categoryId: categoryId,
         query: query,
+        includeUnavailable: includeUnavailable,
       ),
     );
   }
@@ -53,6 +56,7 @@ class CatalogRepository {
     required String outletId,
     String? categoryId,
     String query = '',
+    bool includeUnavailable = false,
   }) async {
     final q = query.trim().toLowerCase();
     final products =
@@ -94,6 +98,23 @@ class CatalogRepository {
       }
       final productOverride = overrideByKey['${p.id}|'];
       final vs = variantsByProduct[p.id] ?? const <Variant>[];
+      if (productOverride?.isAvailable == false) {
+        if (includeUnavailable) {
+          out.add(
+            SellableProduct(
+              id: p.id,
+              name: p.name,
+              categoryId: p.categoryId,
+              imageUrl: p.imageUrl,
+              price: productOverride?.price ?? p.price,
+              hasVariants: vs.isNotEmpty,
+              hasModifiers: modifierProducts.contains(p.id),
+              isAvailable: false,
+            ),
+          );
+        }
+        continue;
+      }
       if (vs.isEmpty) {
         final r = CatalogPricing.forProduct(
           basePrice: p.price,
@@ -137,7 +158,39 @@ class CatalogRepository {
         );
       }
     }
-    return out;
+    // Yang ditandai habis diletakkan di akhir.
+    return [
+      ...out.where((p) => p.isAvailable),
+      ...out.where((p) => !p.isAvailable),
+    ];
+  }
+
+  /// Terapkan hasil "tandai habis" dari server tanpa menunggu pull berikutnya.
+  Future<void> applyAvailability(OutletPriceDto o) async {
+    await _db.transaction(() async {
+      await (_db.update(_db.outletPrices)..where(
+            (t) =>
+                t.outletId.equals(o.outletId) &
+                t.productId.equals(o.productId) &
+                t.variantId.isNull() &
+                t.id.equals(o.id).not() &
+                t.deletedAt.isNull(),
+          ))
+          .write(OutletPricesCompanion(deletedAt: Value(DateTime.now())));
+      await _db
+          .into(_db.outletPrices)
+          .insertOnConflictUpdate(
+            OutletPricesCompanion.insert(
+              id: o.id,
+              outletId: o.outletId,
+              productId: o.productId,
+              price: Value(o.price),
+              isAvailable: Value(o.isAvailable),
+              version: Value(o.version),
+              deletedAt: const Value(null),
+            ),
+          );
+    });
   }
 
   /// Detail untuk sheet konfigurasi (varian efektif + grup modifier aktif).

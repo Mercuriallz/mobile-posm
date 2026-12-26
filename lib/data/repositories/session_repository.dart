@@ -187,7 +187,8 @@ class SessionRepository {
   Stream<OutletConfig?> watchActiveOutlet() {
     // Menyala ulang bila outlet aktif ATAU cache outlet berubah.
     final trigger = _db.customSelect(
-      'SELECT 1',
+      // SQL harus unik: drift berbagi satu stream untuk query yang teksnya sama (readsFrom ikut yang pertama).
+      'SELECT 1 AS trigger_outlet',
       readsFrom: {_db.kvEntries, _db.localOutlets},
     );
     return trigger

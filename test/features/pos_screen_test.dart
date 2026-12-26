@@ -11,6 +11,7 @@ import 'package:mobile_pos/data/api/payment_dtos.dart';
 import 'package:mobile_pos/data/api/sync_dtos.dart';
 import 'package:mobile_pos/data/api/token_storage.dart';
 import 'package:mobile_pos/data/db/app_database.dart';
+import 'package:mobile_pos/data/repositories/catalog_models.dart';
 import 'package:mobile_pos/data/repositories/session_repository.dart';
 import 'package:mobile_pos/features/pos/pos_screen.dart';
 
@@ -115,6 +116,7 @@ Future<void> _pump(
   required Size size,
   bool online = true,
   FakePaymentsApi? payments,
+  FakeStockApi? stock,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -129,6 +131,7 @@ Future<void> _pump(
           const AppConfig(flavor: Flavor.dev, baseUrl: 'http://x'),
         ),
         tokenStorageProvider.overrideWithValue(storage),
+        if (stock != null) stockApiProvider.overrideWithValue(stock),
         if (payments != null) paymentsApiProvider.overrideWithValue(payments),
         connectivityCheckProvider.overrideWithValue(
           () async => [
@@ -218,6 +221,68 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  testWidgets(
+    'label stok dari server hanya peringatan, produk tetap bisa dijual',
+    (tester) async {
+      final stock = FakeStockApi()
+        ..statuses = {'p-air|': StockLevel.out, 'p-kopi|': StockLevel.low};
+      await _pump(tester, db, size: const Size(1280, 800), stock: stock);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(PosScreen)),
+      );
+      await container.read(stockStatusProvider.notifier).refresh();
+      await tester.pumpAndSettle();
+      expect(find.text('Stok habis'), findsOneWidget);
+      expect(find.text('Menipis'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('product_p-air')));
+      await tester.pumpAndSettle();
+      expect(find.text('Bayar Rp 5.550'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets('tandai habis (tekan lama) lalu tersedia lagi', (tester) async {
+    final stock = FakeStockApi();
+    await _pump(tester, db, size: const Size(1280, 800), stock: stock);
+
+    await tester.longPress(find.byKey(const Key('product_p-air')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm_availability')));
+    await tester.pumpAndSettle();
+    expect(stock.calls.single, (productId: 'p-air', isAvailable: false));
+    expect(find.text('Habis'), findsOneWidget);
+
+    // Ketuk produk habis: tidak masuk keranjang, ditawari mengaktifkan lagi.
+    await tester.tap(find.byKey(const Key('product_p-air')));
+    await tester.pumpAndSettle();
+    expect(find.text('Bayar Rp 5.550'), findsNothing);
+    await tester.tap(find.byKey(const Key('confirm_availability')));
+    await tester.pumpAndSettle();
+    expect(stock.calls.last, (productId: 'p-air', isAvailable: true));
+    expect(find.text('Habis'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('tandai habis saat offline: pesan jelas, produk tidak berubah', (
+    tester,
+  ) async {
+    final stock = FakeStockApi()..error = networkError;
+    await _pump(tester, db, size: const Size(1280, 800), stock: stock);
+    await tester.longPress(find.byKey(const Key('product_p-air')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm_availability')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Perlu koneksi internet'), findsOneWidget);
+    expect(find.text('Habis'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('filter kategori dan pencarian', (tester) async {
     await _pump(tester, db, size: const Size(1280, 800));
@@ -325,7 +390,9 @@ void main() {
       // Selama menunggu, metode tidak bisa diganti dan sheet tidak bisa tertutup tak sengaja.
       expect(
         tester
-            .widget<SegmentedButton<bool>>(find.byKey(const Key('method_toggle')))
+            .widget<SegmentedButton<bool>>(
+              find.byKey(const Key('method_toggle')),
+            )
             .onSelectionChanged,
         isNull,
       );
@@ -360,12 +427,14 @@ void main() {
   testWidgets('tanpa shift terbuka: layar Buka shift menggantikan kasir', (
     tester,
   ) async {
-    await db.update(db.shifts).write(
-      ShiftsCompanion(
-        closedAt: Value(DateTime.now()),
-        closingCash: const Value(0),
-      ),
-    );
+    await db
+        .update(db.shifts)
+        .write(
+          ShiftsCompanion(
+            closedAt: Value(DateTime.now()),
+            closingCash: const Value(0),
+          ),
+        );
     await _pump(tester, db, size: const Size(1280, 800));
     expect(find.byKey(const Key('open_shift')), findsOneWidget);
     expect(find.byKey(const Key('product_p-air')), findsNothing);

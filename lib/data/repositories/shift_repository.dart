@@ -162,7 +162,8 @@ class ShiftRepository {
 
   Stream<ShiftSummary?> watchSummary(String shiftId) {
     final trigger = _db.customSelect(
-      'SELECT 1',
+      // SQL harus unik: drift berbagi satu stream untuk query yang teksnya sama (readsFrom ikut yang pertama).
+      'SELECT 1 AS trigger_shift',
       readsFrom: {
         _db.shifts,
         _db.orders,

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../core/errors/app_exception.dart';
+import '../repositories/catalog_models.dart';
 import 'auth_interceptor.dart';
 import 'dtos.dart';
 import 'payment_dtos.dart';
@@ -60,7 +61,20 @@ abstract interface class PaymentsApi {
   });
 }
 
-class BackendApi implements SyncApi, PaymentsApi {
+/// Status stok per produk dan "tandai habis". Butuh koneksi.
+abstract interface class StockApi {
+  /// GET /stocks/product-status. Kunci: `productId|variantId` (variantId kosong = ringkasan produk).
+  Future<Map<String, StockLevel>> productStatus(String outletId);
+
+  /// PUT /products/:id/availability.
+  Future<OutletPriceDto> setAvailability({
+    required String productId,
+    required String outletId,
+    required bool isAvailable,
+  });
+}
+
+class BackendApi implements SyncApi, PaymentsApi, StockApi {
   BackendApi(this._dio);
   final Dio _dio;
 
@@ -260,5 +274,35 @@ class BackendApi implements SyncApi, PaymentsApi {
       '/payments/$id/sandbox-pay',
     );
     return QrisIntentDto.fromJson(res.data!);
+  });
+
+  @override
+  Future<Map<String, StockLevel>> productStatus(String outletId) =>
+      _guard(() async {
+        final res = await _dio.get<Map<String, dynamic>>(
+          '/stocks/product-status',
+          queryParameters: {'outletId': outletId},
+        );
+        return {
+          for (final r
+              in (res.data!['data'] as List<dynamic>)
+                  .cast<Map<String, dynamic>>())
+            '${r['productId']}|${r['variantId'] ?? ''}': r['status'] == 'OUT'
+                ? StockLevel.out
+                : StockLevel.low,
+        };
+      });
+
+  @override
+  Future<OutletPriceDto> setAvailability({
+    required String productId,
+    required String outletId,
+    required bool isAvailable,
+  }) => _guard(() async {
+    final res = await _dio.put<Map<String, dynamic>>(
+      '/products/$productId/availability',
+      data: {'outletId': outletId, 'isAvailable': isAvailable},
+    );
+    return OutletPriceDto.fromJson(res.data!);
   });
 }

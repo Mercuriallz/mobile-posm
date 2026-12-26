@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../core/errors/app_exception.dart';
 import '../../core/money/rupiah.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/repositories/catalog_models.dart';
@@ -175,6 +176,8 @@ class ProductTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final level = ref.watch(stockStatusProvider)['${product.id}|'];
+    final available = product.isAvailable;
     final priceText = product.maxPrice != null
         ? 'mulai ${formatRupiah(product.price)}'
         : formatRupiah(product.price);
@@ -182,49 +185,159 @@ class ProductTile extends ConsumerWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         key: Key('product_${product.id}'),
-        onTap: () => addProductToCart(context, ref, product),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: ProductPhoto(
-                url: product.imageUrl,
-                name: product.name,
-                badge: Icon(
-                  product.needsConfiguration ? Icons.tune : Icons.add,
-                  size: 18,
-                  color: theme.colorScheme.onPrimaryContainer,
+        onTap: () => available
+            ? addProductToCart(context, ref, product)
+            : confirmAvailability(context, ref, product),
+        onLongPress: () => confirmAvailability(context, ref, product),
+        child: Opacity(
+          opacity: available ? 1 : 0.45,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ProductPhoto(
+                      url: product.imageUrl,
+                      name: product.name,
+                      badge: Icon(
+                        !available
+                            ? Icons.block
+                            : product.needsConfiguration
+                            ? Icons.tune
+                            : Icons.add,
+                        size: 18,
+                        color: theme.colorScheme.onPrimaryContainer,
+                      ),
+                    ),
+                    if (!available || level != null)
+                      Positioned(
+                        left: 8,
+                        top: 8,
+                        child: _StockBadge(
+                          key: Key('badge_${product.id}'),
+                          label: !available
+                              ? 'Habis'
+                              : level == StockLevel.out
+                              ? 'Stok habis'
+                              : 'Menipis',
+                          color: available && level == StockLevel.low
+                              ? warningColor
+                              : theme.colorScheme.error,
+                        ),
+                      ),
+                  ],
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    product.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      product.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    priceText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
+                    const SizedBox(height: 2),
+                    Text(
+                      priceText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StockBadge extends StatelessWidget {
+  const _StockBadge({super.key, required this.label, required this.color});
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ),
+  );
+}
+
+/// Tandai produk habis di outlet ini, atau aktifkan lagi. Butuh koneksi (berlaku untuk semua kasir).
+Future<void> confirmAvailability(
+  BuildContext context,
+  WidgetRef ref,
+  SellableProduct p,
+) async {
+  final makeAvailable = !p.isAvailable;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(p.name),
+      content: Text(
+        makeAvailable ? 'Produk ini ditandai habis. Jual lagi di outlet ini?' : 'Tandai habis? Produk tidak bisa dipilih di outlet ini sampai diaktifkan lagi.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          key: const Key('confirm_availability'),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: Text(makeAvailable ? 'Tersedia lagi' : 'Tandai habis'),
+        ),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  // Dibaca sebelum await: tile bisa hilang dari grid (mis. pindah urutan) selagi menunggu.
+  final api = ref.read(stockApiProvider);
+  final repo = ref.read(catalogRepositoryProvider);
+  final outletId = ref.read(activeOutletProvider).value?.id;
+  if (outletId == null) return;
+  try {
+    final row = await api.setAvailability(
+      productId: p.id,
+      outletId: outletId,
+      isAvailable: makeAvailable,
+    );
+    await repo.applyAvailability(row);
+  } on AppException catch (e) {
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          e.isNetwork
+              ? 'Perlu koneksi internet untuk mengubah ini.'
+              : e.userMessage,
         ),
       ),
     );

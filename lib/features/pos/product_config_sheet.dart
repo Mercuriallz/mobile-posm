@@ -173,7 +173,14 @@ class _ProductConfigSheetState extends ConsumerState<ProductConfigSheet> {
                       for (final v in d.variants)
                         ChoiceChip(
                           key: Key('variant_${v.id}'),
-                          label: Text('${v.name} • ${formatRupiah(v.price)}'),
+                          label: Text(
+                            '${v.name} • ${formatRupiah(v.price)}'
+                            '${switch (ref.watch(stockStatusProvider)['${d.id}|${v.id}']) {
+                              StockLevel.out => ' • stok habis',
+                              StockLevel.low => ' • menipis',
+                              null => '',
+                            }}',
+                          ),
                           selected: _variantId == v.id,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 12,

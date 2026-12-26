@@ -6,9 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../core/errors/app_exception.dart';
 import '../../core/ids.dart';
+import 'receipt_text.dart';
 
-/// Kirim struk digital ke WhatsApp (nomor HP) atau email. Butuh koneksi, dan order harus sudah sampai di server:
-/// bila masih antre di outbox, dialog memicu pengiriman dan menunggu sebentar.
+/// Kirim struk digital. Nomor HP: WhatsApp di perangkat dibuka lewat wa.me dengan teks struk dari data lokal.
+/// Email: lewat server, jadi butuh koneksi dan order harus sudah sampai di server (bila masih antre di outbox,
+/// dialog memicu pengiriman dan menunggu sebentar).
 Future<void> showSendReceiptDialog(
   BuildContext context, {
   required String orderId,
@@ -44,7 +46,7 @@ class _SendReceiptDialogState extends ConsumerState<SendReceiptDialog> {
   String _key = newId();
   bool _busy = false;
   String? _error;
-  String? _doneTo;
+  String? _doneMessage;
 
   @override
   void dispose() {
@@ -67,13 +69,54 @@ class _SendReceiptDialogState extends ConsumerState<SendReceiptDialog> {
     return false;
   }
 
+  Future<void> _openWhatsapp(String number) async {
+    final repo = ref.read(orderRepositoryProvider);
+    final order = await repo.findOrder(widget.orderId);
+    final outlet = await ref
+        .read(sessionRepositoryProvider)
+        .watchActiveOutlet()
+        .first;
+    var opened = false;
+    if (order != null) {
+      final text = receiptText(
+        outletName: outlet?.name ?? '',
+        order: order,
+        items: await repo.itemsOf(order.id),
+        payments: await repo.paymentsOf(order.id),
+        refunded: await repo.isRefunded(order.id),
+      );
+      try {
+        opened = await ref.read(externalLauncherProvider)(
+          whatsappUri(number, text),
+        );
+      } on Exception {
+        opened = false;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (opened) {
+        _doneMessage = 'WhatsApp dibuka untuk +$number. Tekan kirim di sana.';
+      } else {
+        _error = 'Tidak bisa membuka WhatsApp.';
+      }
+    });
+  }
+
   Future<void> _send() async {
     final target = _target.text.trim();
     if (target.isEmpty || _busy) return;
+    final number = whatsappNumber(target);
+    if (number == null && !target.contains('@')) {
+      setState(() => _error = 'Masukkan email atau nomor HP yang valid.');
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
     });
+    if (number != null) return _openWhatsapp(number);
     try {
       if (!await _waitSynced()) {
         if (mounted) {
@@ -90,7 +133,9 @@ class _SendReceiptDialogState extends ConsumerState<SendReceiptDialog> {
             target: target,
             idempotencyKey: _key,
           );
-      if (mounted) setState(() => _doneTo = r.target);
+      if (mounted) {
+        setState(() => _doneMessage = 'Struk dikirim ke ${r.target}.');
+      }
     } on AppException catch (e) {
       // Kegagalan pasti (validasi, dll.) = aksi baru berikutnya; kegagalan jaringan memakai kunci yang sama.
       if (!e.isNetwork && (e.statusCode ?? 0) < 500) _key = newId();
@@ -108,11 +153,11 @@ class _SendReceiptDialogState extends ConsumerState<SendReceiptDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final done = _doneTo;
+    final done = _doneMessage;
     return AlertDialog(
       title: Text('Kirim struk ${widget.receiptNo}'),
       content: done != null
-          ? Text('Struk dikirim ke $done.', key: const Key('receipt_sent'))
+          ? Text(done, key: const Key('receipt_sent'))
           : Column(
               mainAxisSize: MainAxisSize.min,
               children: [

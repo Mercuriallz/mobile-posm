@@ -210,6 +210,22 @@ class OrderRepository {
     _db.orders,
   )..where((t) => t.id.equals(orderId))).getSingleOrNull();
 
+  /// Baris order beserta modifiernya (untuk teks struk).
+  Future<List<(OrderItem, List<OrderItemModifier>)>> itemsOf(
+    String orderId,
+  ) async {
+    final items = await (_db.select(
+      _db.orderItems,
+    )..where((t) => t.orderId.equals(orderId))).get();
+    final mods = await (_db.select(
+      _db.orderItemModifiers,
+    )..where((t) => t.orderItemId.isIn(items.map((i) => i.id)))).get();
+    return [
+      for (final i in items)
+        (i, mods.where((m) => m.orderItemId == i.id).toList()),
+    ];
+  }
+
   Future<List<Payment>> paymentsOf(String orderId) =>
       (_db.select(_db.payments)..where((t) => t.orderId.equals(orderId))).get();
 

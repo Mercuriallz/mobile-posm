@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/config/app_config.dart';
 import '../core/errors/app_exception.dart';
@@ -54,6 +55,42 @@ final backendApiProvider = Provider<BackendApi>(
 final paymentsApiProvider = Provider<PaymentsApi>(
   (ref) => ref.watch(backendApiProvider),
 );
+
+/// Membuka tautan di aplikasi luar (WhatsApp). Diganti di tes.
+final externalLauncherProvider = Provider<Future<bool> Function(Uri)>(
+  (ref) =>
+      (uri) => launchUrl(uri, mode: LaunchMode.externalApplication),
+);
+
+final stockApiProvider = Provider<StockApi>(
+  (ref) => ref.watch(backendApiProvider),
+);
+
+/// Status stok per `productId|variantId`, diambil setelah sinkron/kirim. Di memori saja: saat offline nilai
+/// terakhir tetap dipakai, dan kosong setelah aplikasi dibuka ulang tanpa koneksi.
+class StockStatusController extends Notifier<Map<String, StockLevel>> {
+  @override
+  Map<String, StockLevel> build() => const {};
+
+  /// Tidak pernah melempar: label stok hanya pelengkap, kasir tidak boleh terganggu.
+  Future<void> refresh() async {
+    try {
+      final outletId = await ref
+          .read(sessionRepositoryProvider)
+          .activeOutletId();
+      if (outletId == null) return;
+      final next = await ref.read(stockApiProvider).productStatus(outletId);
+      if (ref.mounted) state = next;
+    } on Object {
+      // Biarkan nilai terakhir.
+    }
+  }
+}
+
+final stockStatusProvider =
+    NotifierProvider<StockStatusController, Map<String, StockLevel>>(
+      StockStatusController.new,
+    );
 
 final syncApiProvider = Provider<SyncApi>(
   (ref) => ref.watch(backendApiProvider),
@@ -389,6 +426,7 @@ final sellableProductsProvider = StreamProvider<List<SellableProduct>>((ref) {
         outletId: outlet.id,
         categoryId: filter.categoryId,
         query: filter.query,
+        includeUnavailable: true,
       );
 });
 
@@ -417,6 +455,7 @@ class SyncController extends Notifier<SyncStatus> {
     try {
       final r = await ref.read(catalogSyncProvider).run();
       state = SyncStatus(report: r);
+      unawaited(ref.read(stockStatusProvider.notifier).refresh());
     } on AppException catch (e) {
       // Sesi kedaluwarsa (401 setelah refresh gagal) ditangani interceptor -> handleExpired.
       state = SyncStatus(error: e.userMessage, report: state.report);
@@ -496,6 +535,10 @@ class PushController extends Notifier<PushStatus> {
       _failures = 0;
       _nextAttempt = null;
       _retry?.cancel();
+      // Penjualan yang baru terkirim mengurangi stok di server.
+      if (!r.skipped) {
+        unawaited(ref.read(stockStatusProvider.notifier).refresh());
+      }
       state = PushStatus(
         lastReport: r,
         lastSuccessAt: r.skipped ? state.lastSuccessAt : DateTime.now(),
