@@ -118,6 +118,11 @@ class LocalOutlets extends Table {
   BoolColumn get taxInclusive => boolean().withDefault(const Constant(false))();
   IntColumn get serviceBps => integer().withDefault(const Constant(0))();
 
+  // Untuk struk cetak (v4).
+  TextColumn get receiptHeader => text().nullable()();
+  TextColumn get receiptFooter => text().nullable()();
+  TextColumn get logoUrl => text().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }

@@ -6,6 +6,23 @@ import '../api/sync_dtos.dart';
 import '../db/app_database.dart';
 
 /// Konfigurasi outlet aktif yang dipakai kalkulator (disimpan lokal agar jalan offline).
+/// Baris cache outlet dari respons server; dipakai aktivasi dan sinkron.
+LocalOutletsCompanion outletCompanion(OutletDto o) =>
+    LocalOutletsCompanion.insert(
+      id: o.id,
+      code: o.code,
+      name: o.name,
+      address: Value(o.address),
+      phone: Value(o.phone),
+      timezone: Value(o.timezone),
+      taxBps: Value(percentToBps(o.settings.taxPercent ?? 0)),
+      taxInclusive: Value(o.settings.taxInclusive ?? false),
+      serviceBps: Value(percentToBps(o.settings.servicePercent ?? 0)),
+      receiptHeader: Value(o.settings.receiptHeader),
+      receiptFooter: Value(o.settings.receiptFooter),
+      logoUrl: Value(o.settings.logoUrl),
+    );
+
 class OutletConfig {
   const OutletConfig({
     required this.id,
@@ -14,7 +31,17 @@ class OutletConfig {
     required this.taxBps,
     required this.taxInclusive,
     required this.serviceBps,
+    this.address,
+    this.phone,
+    this.receiptHeader,
+    this.receiptFooter,
+    this.logoUrl,
   });
+  final String? address;
+  final String? phone;
+  final String? receiptHeader;
+  final String? receiptFooter;
+  final String? logoUrl;
   final String id;
   final String name;
 
@@ -64,6 +91,25 @@ class SessionRepository {
 
   Future<void> _remove(String key) =>
       (_db.delete(_db.kvEntries)..where((t) => t.key.equals(key))).go();
+
+  static const kPrinter = 'printer';
+
+  /// Printer struk terpilih di perangkat ini.
+  Future<({String address, String name})?> printer() async {
+    final v = await _get(kPrinter);
+    if (v == null) return null;
+    final i = v.indexOf('|');
+    if (i < 0) return null;
+    return (address: v.substring(0, i), name: v.substring(i + 1));
+  }
+
+  Future<void> savePrinter(String address, String name) async {
+    await _db
+        .into(_db.kvEntries)
+        .insertOnConflictUpdate(
+          KvEntriesCompanion.insert(key: kPrinter, value: '$address|$name'),
+        );
+  }
 
   Future<String?> activeOutletId() => _get(kActiveOutlet);
   Future<String?> deviceId() => _get(kDeviceId);
@@ -123,21 +169,7 @@ class SessionRepository {
     await _db.transaction(() async {
       await _db
           .into(_db.localOutlets)
-          .insertOnConflictUpdate(
-            LocalOutletsCompanion.insert(
-              id: outlet.id,
-              code: outlet.code,
-              name: outlet.name,
-              address: Value(outlet.address),
-              phone: Value(outlet.phone),
-              timezone: Value(outlet.timezone),
-              taxBps: Value(percentToBps(outlet.settings.taxPercent ?? 0)),
-              taxInclusive: Value(outlet.settings.taxInclusive ?? false),
-              serviceBps: Value(
-                percentToBps(outlet.settings.servicePercent ?? 0),
-              ),
-            ),
-          );
+          .insertOnConflictUpdate(outletCompanion(outlet));
       await _set(kActiveOutlet, outlet.id);
       await _set(kDeviceName, deviceName);
       if (device != null) {
@@ -151,21 +183,7 @@ class SessionRepository {
   Future<void> refreshOutlet(OutletDto outlet) async {
     await _db
         .into(_db.localOutlets)
-        .insertOnConflictUpdate(
-          LocalOutletsCompanion.insert(
-            id: outlet.id,
-            code: outlet.code,
-            name: outlet.name,
-            address: Value(outlet.address),
-            phone: Value(outlet.phone),
-            timezone: Value(outlet.timezone),
-            taxBps: Value(percentToBps(outlet.settings.taxPercent ?? 0)),
-            taxInclusive: Value(outlet.settings.taxInclusive ?? false),
-            serviceBps: Value(
-              percentToBps(outlet.settings.servicePercent ?? 0),
-            ),
-          ),
-        );
+        .insertOnConflictUpdate(outletCompanion(outlet));
   }
 
   /// Staf aktif yang boleh menyetujui refund (manajer/pemilik) di outlet ini.
@@ -207,6 +225,11 @@ class SessionRepository {
             taxBps: o.taxBps,
             taxInclusive: o.taxInclusive,
             serviceBps: o.serviceBps,
+            address: o.address,
+            phone: o.phone,
+            receiptHeader: o.receiptHeader,
+            receiptFooter: o.receiptFooter,
+            logoUrl: o.logoUrl,
           );
         })
         .distinct(

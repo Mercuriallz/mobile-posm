@@ -3660,6 +3660,39 @@ class $LocalOutletsTable extends LocalOutlets
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _receiptHeaderMeta = const VerificationMeta(
+    'receiptHeader',
+  );
+  @override
+  late final GeneratedColumn<String> receiptHeader = GeneratedColumn<String>(
+    'receipt_header',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _receiptFooterMeta = const VerificationMeta(
+    'receiptFooter',
+  );
+  @override
+  late final GeneratedColumn<String> receiptFooter = GeneratedColumn<String>(
+    'receipt_footer',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _logoUrlMeta = const VerificationMeta(
+    'logoUrl',
+  );
+  @override
+  late final GeneratedColumn<String> logoUrl = GeneratedColumn<String>(
+    'logo_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3671,6 +3704,9 @@ class $LocalOutletsTable extends LocalOutlets
     taxBps,
     taxInclusive,
     serviceBps,
+    receiptHeader,
+    receiptFooter,
+    logoUrl,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3744,6 +3780,30 @@ class $LocalOutletsTable extends LocalOutlets
         serviceBps.isAcceptableOrUnknown(data['service_bps']!, _serviceBpsMeta),
       );
     }
+    if (data.containsKey('receipt_header')) {
+      context.handle(
+        _receiptHeaderMeta,
+        receiptHeader.isAcceptableOrUnknown(
+          data['receipt_header']!,
+          _receiptHeaderMeta,
+        ),
+      );
+    }
+    if (data.containsKey('receipt_footer')) {
+      context.handle(
+        _receiptFooterMeta,
+        receiptFooter.isAcceptableOrUnknown(
+          data['receipt_footer']!,
+          _receiptFooterMeta,
+        ),
+      );
+    }
+    if (data.containsKey('logo_url')) {
+      context.handle(
+        _logoUrlMeta,
+        logoUrl.isAcceptableOrUnknown(data['logo_url']!, _logoUrlMeta),
+      );
+    }
     return context;
   }
 
@@ -3789,6 +3849,18 @@ class $LocalOutletsTable extends LocalOutlets
         DriftSqlType.int,
         data['${effectivePrefix}service_bps'],
       )!,
+      receiptHeader: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}receipt_header'],
+      ),
+      receiptFooter: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}receipt_footer'],
+      ),
+      logoUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}logo_url'],
+      ),
     );
   }
 
@@ -3808,6 +3880,9 @@ class LocalOutlet extends DataClass implements Insertable<LocalOutlet> {
   final int taxBps;
   final bool taxInclusive;
   final int serviceBps;
+  final String? receiptHeader;
+  final String? receiptFooter;
+  final String? logoUrl;
   const LocalOutlet({
     required this.id,
     required this.code,
@@ -3818,6 +3893,9 @@ class LocalOutlet extends DataClass implements Insertable<LocalOutlet> {
     required this.taxBps,
     required this.taxInclusive,
     required this.serviceBps,
+    this.receiptHeader,
+    this.receiptFooter,
+    this.logoUrl,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3835,6 +3913,15 @@ class LocalOutlet extends DataClass implements Insertable<LocalOutlet> {
     map['tax_bps'] = Variable<int>(taxBps);
     map['tax_inclusive'] = Variable<bool>(taxInclusive);
     map['service_bps'] = Variable<int>(serviceBps);
+    if (!nullToAbsent || receiptHeader != null) {
+      map['receipt_header'] = Variable<String>(receiptHeader);
+    }
+    if (!nullToAbsent || receiptFooter != null) {
+      map['receipt_footer'] = Variable<String>(receiptFooter);
+    }
+    if (!nullToAbsent || logoUrl != null) {
+      map['logo_url'] = Variable<String>(logoUrl);
+    }
     return map;
   }
 
@@ -3853,6 +3940,15 @@ class LocalOutlet extends DataClass implements Insertable<LocalOutlet> {
       taxBps: Value(taxBps),
       taxInclusive: Value(taxInclusive),
       serviceBps: Value(serviceBps),
+      receiptHeader: receiptHeader == null && nullToAbsent
+          ? const Value.absent()
+          : Value(receiptHeader),
+      receiptFooter: receiptFooter == null && nullToAbsent
+          ? const Value.absent()
+          : Value(receiptFooter),
+      logoUrl: logoUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(logoUrl),
     );
   }
 
@@ -3871,6 +3967,9 @@ class LocalOutlet extends DataClass implements Insertable<LocalOutlet> {
       taxBps: serializer.fromJson<int>(json['taxBps']),
       taxInclusive: serializer.fromJson<bool>(json['taxInclusive']),
       serviceBps: serializer.fromJson<int>(json['serviceBps']),
+      receiptHeader: serializer.fromJson<String?>(json['receiptHeader']),
+      receiptFooter: serializer.fromJson<String?>(json['receiptFooter']),
+      logoUrl: serializer.fromJson<String?>(json['logoUrl']),
     );
   }
   @override
@@ -3886,6 +3985,9 @@ class LocalOutlet extends DataClass implements Insertable<LocalOutlet> {
       'taxBps': serializer.toJson<int>(taxBps),
       'taxInclusive': serializer.toJson<bool>(taxInclusive),
       'serviceBps': serializer.toJson<int>(serviceBps),
+      'receiptHeader': serializer.toJson<String?>(receiptHeader),
+      'receiptFooter': serializer.toJson<String?>(receiptFooter),
+      'logoUrl': serializer.toJson<String?>(logoUrl),
     };
   }
 
@@ -3899,6 +4001,9 @@ class LocalOutlet extends DataClass implements Insertable<LocalOutlet> {
     int? taxBps,
     bool? taxInclusive,
     int? serviceBps,
+    Value<String?> receiptHeader = const Value.absent(),
+    Value<String?> receiptFooter = const Value.absent(),
+    Value<String?> logoUrl = const Value.absent(),
   }) => LocalOutlet(
     id: id ?? this.id,
     code: code ?? this.code,
@@ -3909,6 +4014,13 @@ class LocalOutlet extends DataClass implements Insertable<LocalOutlet> {
     taxBps: taxBps ?? this.taxBps,
     taxInclusive: taxInclusive ?? this.taxInclusive,
     serviceBps: serviceBps ?? this.serviceBps,
+    receiptHeader: receiptHeader.present
+        ? receiptHeader.value
+        : this.receiptHeader,
+    receiptFooter: receiptFooter.present
+        ? receiptFooter.value
+        : this.receiptFooter,
+    logoUrl: logoUrl.present ? logoUrl.value : this.logoUrl,
   );
   LocalOutlet copyWithCompanion(LocalOutletsCompanion data) {
     return LocalOutlet(
@@ -3925,6 +4037,13 @@ class LocalOutlet extends DataClass implements Insertable<LocalOutlet> {
       serviceBps: data.serviceBps.present
           ? data.serviceBps.value
           : this.serviceBps,
+      receiptHeader: data.receiptHeader.present
+          ? data.receiptHeader.value
+          : this.receiptHeader,
+      receiptFooter: data.receiptFooter.present
+          ? data.receiptFooter.value
+          : this.receiptFooter,
+      logoUrl: data.logoUrl.present ? data.logoUrl.value : this.logoUrl,
     );
   }
 
@@ -3939,7 +4058,10 @@ class LocalOutlet extends DataClass implements Insertable<LocalOutlet> {
           ..write('timezone: $timezone, ')
           ..write('taxBps: $taxBps, ')
           ..write('taxInclusive: $taxInclusive, ')
-          ..write('serviceBps: $serviceBps')
+          ..write('serviceBps: $serviceBps, ')
+          ..write('receiptHeader: $receiptHeader, ')
+          ..write('receiptFooter: $receiptFooter, ')
+          ..write('logoUrl: $logoUrl')
           ..write(')'))
         .toString();
   }
@@ -3955,6 +4077,9 @@ class LocalOutlet extends DataClass implements Insertable<LocalOutlet> {
     taxBps,
     taxInclusive,
     serviceBps,
+    receiptHeader,
+    receiptFooter,
+    logoUrl,
   );
   @override
   bool operator ==(Object other) =>
@@ -3968,7 +4093,10 @@ class LocalOutlet extends DataClass implements Insertable<LocalOutlet> {
           other.timezone == this.timezone &&
           other.taxBps == this.taxBps &&
           other.taxInclusive == this.taxInclusive &&
-          other.serviceBps == this.serviceBps);
+          other.serviceBps == this.serviceBps &&
+          other.receiptHeader == this.receiptHeader &&
+          other.receiptFooter == this.receiptFooter &&
+          other.logoUrl == this.logoUrl);
 }
 
 class LocalOutletsCompanion extends UpdateCompanion<LocalOutlet> {
@@ -3981,6 +4109,9 @@ class LocalOutletsCompanion extends UpdateCompanion<LocalOutlet> {
   final Value<int> taxBps;
   final Value<bool> taxInclusive;
   final Value<int> serviceBps;
+  final Value<String?> receiptHeader;
+  final Value<String?> receiptFooter;
+  final Value<String?> logoUrl;
   final Value<int> rowid;
   const LocalOutletsCompanion({
     this.id = const Value.absent(),
@@ -3992,6 +4123,9 @@ class LocalOutletsCompanion extends UpdateCompanion<LocalOutlet> {
     this.taxBps = const Value.absent(),
     this.taxInclusive = const Value.absent(),
     this.serviceBps = const Value.absent(),
+    this.receiptHeader = const Value.absent(),
+    this.receiptFooter = const Value.absent(),
+    this.logoUrl = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   LocalOutletsCompanion.insert({
@@ -4004,6 +4138,9 @@ class LocalOutletsCompanion extends UpdateCompanion<LocalOutlet> {
     this.taxBps = const Value.absent(),
     this.taxInclusive = const Value.absent(),
     this.serviceBps = const Value.absent(),
+    this.receiptHeader = const Value.absent(),
+    this.receiptFooter = const Value.absent(),
+    this.logoUrl = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        code = Value(code),
@@ -4018,6 +4155,9 @@ class LocalOutletsCompanion extends UpdateCompanion<LocalOutlet> {
     Expression<int>? taxBps,
     Expression<bool>? taxInclusive,
     Expression<int>? serviceBps,
+    Expression<String>? receiptHeader,
+    Expression<String>? receiptFooter,
+    Expression<String>? logoUrl,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4030,6 +4170,9 @@ class LocalOutletsCompanion extends UpdateCompanion<LocalOutlet> {
       if (taxBps != null) 'tax_bps': taxBps,
       if (taxInclusive != null) 'tax_inclusive': taxInclusive,
       if (serviceBps != null) 'service_bps': serviceBps,
+      if (receiptHeader != null) 'receipt_header': receiptHeader,
+      if (receiptFooter != null) 'receipt_footer': receiptFooter,
+      if (logoUrl != null) 'logo_url': logoUrl,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4044,6 +4187,9 @@ class LocalOutletsCompanion extends UpdateCompanion<LocalOutlet> {
     Value<int>? taxBps,
     Value<bool>? taxInclusive,
     Value<int>? serviceBps,
+    Value<String?>? receiptHeader,
+    Value<String?>? receiptFooter,
+    Value<String?>? logoUrl,
     Value<int>? rowid,
   }) {
     return LocalOutletsCompanion(
@@ -4056,6 +4202,9 @@ class LocalOutletsCompanion extends UpdateCompanion<LocalOutlet> {
       taxBps: taxBps ?? this.taxBps,
       taxInclusive: taxInclusive ?? this.taxInclusive,
       serviceBps: serviceBps ?? this.serviceBps,
+      receiptHeader: receiptHeader ?? this.receiptHeader,
+      receiptFooter: receiptFooter ?? this.receiptFooter,
+      logoUrl: logoUrl ?? this.logoUrl,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4090,6 +4239,15 @@ class LocalOutletsCompanion extends UpdateCompanion<LocalOutlet> {
     if (serviceBps.present) {
       map['service_bps'] = Variable<int>(serviceBps.value);
     }
+    if (receiptHeader.present) {
+      map['receipt_header'] = Variable<String>(receiptHeader.value);
+    }
+    if (receiptFooter.present) {
+      map['receipt_footer'] = Variable<String>(receiptFooter.value);
+    }
+    if (logoUrl.present) {
+      map['logo_url'] = Variable<String>(logoUrl.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4108,6 +4266,9 @@ class LocalOutletsCompanion extends UpdateCompanion<LocalOutlet> {
           ..write('taxBps: $taxBps, ')
           ..write('taxInclusive: $taxInclusive, ')
           ..write('serviceBps: $serviceBps, ')
+          ..write('receiptHeader: $receiptHeader, ')
+          ..write('receiptFooter: $receiptFooter, ')
+          ..write('logoUrl: $logoUrl, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -11361,6 +11522,9 @@ typedef $$LocalOutletsTableCreateCompanionBuilder =
       Value<int> taxBps,
       Value<bool> taxInclusive,
       Value<int> serviceBps,
+      Value<String?> receiptHeader,
+      Value<String?> receiptFooter,
+      Value<String?> logoUrl,
       Value<int> rowid,
     });
 typedef $$LocalOutletsTableUpdateCompanionBuilder =
@@ -11374,6 +11538,9 @@ typedef $$LocalOutletsTableUpdateCompanionBuilder =
       Value<int> taxBps,
       Value<bool> taxInclusive,
       Value<int> serviceBps,
+      Value<String?> receiptHeader,
+      Value<String?> receiptFooter,
+      Value<String?> logoUrl,
       Value<int> rowid,
     });
 
@@ -11428,6 +11595,21 @@ class $$LocalOutletsTableFilterComposer
 
   ColumnFilters<int> get serviceBps => $composableBuilder(
     column: $table.serviceBps,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get receiptHeader => $composableBuilder(
+    column: $table.receiptHeader,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get receiptFooter => $composableBuilder(
+    column: $table.receiptFooter,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get logoUrl => $composableBuilder(
+    column: $table.logoUrl,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -11485,6 +11667,21 @@ class $$LocalOutletsTableOrderingComposer
     column: $table.serviceBps,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get receiptHeader => $composableBuilder(
+    column: $table.receiptHeader,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get receiptFooter => $composableBuilder(
+    column: $table.receiptFooter,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get logoUrl => $composableBuilder(
+    column: $table.logoUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$LocalOutletsTableAnnotationComposer
@@ -11526,6 +11723,19 @@ class $$LocalOutletsTableAnnotationComposer
     column: $table.serviceBps,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get receiptHeader => $composableBuilder(
+    column: $table.receiptHeader,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get receiptFooter => $composableBuilder(
+    column: $table.receiptFooter,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get logoUrl =>
+      $composableBuilder(column: $table.logoUrl, builder: (column) => column);
 }
 
 class $$LocalOutletsTableTableManager
@@ -11568,6 +11778,9 @@ class $$LocalOutletsTableTableManager
                 Value<int> taxBps = const Value.absent(),
                 Value<bool> taxInclusive = const Value.absent(),
                 Value<int> serviceBps = const Value.absent(),
+                Value<String?> receiptHeader = const Value.absent(),
+                Value<String?> receiptFooter = const Value.absent(),
+                Value<String?> logoUrl = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalOutletsCompanion(
                 id: id,
@@ -11579,6 +11792,9 @@ class $$LocalOutletsTableTableManager
                 taxBps: taxBps,
                 taxInclusive: taxInclusive,
                 serviceBps: serviceBps,
+                receiptHeader: receiptHeader,
+                receiptFooter: receiptFooter,
+                logoUrl: logoUrl,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -11592,6 +11808,9 @@ class $$LocalOutletsTableTableManager
                 Value<int> taxBps = const Value.absent(),
                 Value<bool> taxInclusive = const Value.absent(),
                 Value<int> serviceBps = const Value.absent(),
+                Value<String?> receiptHeader = const Value.absent(),
+                Value<String?> receiptFooter = const Value.absent(),
+                Value<String?> logoUrl = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalOutletsCompanion.insert(
                 id: id,
@@ -11603,6 +11822,9 @@ class $$LocalOutletsTableTableManager
                 taxBps: taxBps,
                 taxInclusive: taxInclusive,
                 serviceBps: serviceBps,
+                receiptHeader: receiptHeader,
+                receiptFooter: receiptFooter,
+                logoUrl: logoUrl,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

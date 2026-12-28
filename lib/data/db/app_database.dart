@@ -38,7 +38,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.forTesting(QueryExecutor e) => AppDatabase(e);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -70,6 +70,17 @@ class AppDatabase extends _$AppDatabase {
         }
         await m.createTable(refunds);
         await _createRefundIndexes();
+      }
+      if (from < 4) {
+        // Struk cetak: header, penutup, dan logo outlet.
+        await m.addColumn(localOutlets, localOutlets.receiptHeader);
+        await m.addColumn(localOutlets, localOutlets.receiptFooter);
+        await m.addColumn(localOutlets, localOutlets.logoUrl);
+        // Kursor dihapus supaya sinkron berikutnya mengambil ulang data master (outlet belum tentu berubah
+        // di server, jadi tanpa ini kolom baru tetap kosong). Transaksi dan antrean kirim tidak tersentuh.
+        await customStatement(
+          "DELETE FROM kv_entries WHERE key = 'sync_cursor'",
+        );
       }
     },
     beforeOpen: (details) async {

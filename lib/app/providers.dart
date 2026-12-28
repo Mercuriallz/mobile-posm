@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -19,6 +21,7 @@ import '../data/repositories/outbox_repository.dart';
 import '../data/repositories/session_repository.dart';
 import '../data/repositories/shift_repository.dart';
 import '../domain/shift_summary.dart';
+import '../features/printer/printer.dart';
 import '../sync/catalog_sync.dart';
 import '../sync/master_data_store.dart';
 import '../sync/outbox_worker.dart';
@@ -61,6 +64,27 @@ final externalLauncherProvider = Provider<Future<bool> Function(Uri)>(
   (ref) =>
       (uri) => launchUrl(uri, mode: LaunchMode.externalApplication),
 );
+
+final receiptPrinterProvider = Provider<ReceiptPrinter>(
+  (ref) => BluetoothReceiptPrinter(),
+);
+
+/// Isi berkas logo outlet. Disimpan di cache disk, jadi tetap tercetak saat offline setelah sekali diunduh.
+final logoLoaderProvider = Provider<Future<Uint8List?> Function(String url)>(
+  (ref) => (url) async {
+    try {
+      final file = await DefaultCacheManager().getSingleFile(url);
+      return await file.readAsBytes();
+    } on Object {
+      return null;
+    }
+  },
+);
+
+final savedPrinterProvider = FutureProvider<PrinterDevice?>((ref) async {
+  final p = await ref.watch(sessionRepositoryProvider).printer();
+  return p == null ? null : PrinterDevice(address: p.address, name: p.name);
+});
 
 final stockApiProvider = Provider<StockApi>(
   (ref) => ref.watch(backendApiProvider),
@@ -456,12 +480,23 @@ class SyncController extends Notifier<SyncStatus> {
       final r = await ref.read(catalogSyncProvider).run();
       state = SyncStatus(report: r);
       unawaited(ref.read(stockStatusProvider.notifier).refresh());
+      unawaited(_cacheLogo());
     } on AppException catch (e) {
       // Sesi kedaluwarsa (401 setelah refresh gagal) ditangani interceptor -> handleExpired.
       state = SyncStatus(error: e.userMessage, report: state.report);
     } on StateError catch (e) {
       state = SyncStatus(error: e.message, report: state.report);
     }
+  }
+
+  /// Unduh logo lebih dulu supaya sudah ada di cache saat mencetak offline.
+  Future<void> _cacheLogo() async {
+    final outlet = await ref
+        .read(sessionRepositoryProvider)
+        .watchActiveOutlet()
+        .first;
+    final url = outlet?.logoUrl;
+    if (url != null && ref.mounted) await ref.read(logoLoaderProvider)(url);
   }
 }
 

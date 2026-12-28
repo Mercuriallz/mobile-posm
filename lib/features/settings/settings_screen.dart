@@ -9,6 +9,7 @@ import '../../core/errors/app_exception.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../history/shift_history_screen.dart';
+import '../printer/printer_actions.dart';
 import '../shift/shift_views.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -102,6 +103,28 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
           ],
+          const SectionLabel('Printer'),
+          SectionCard(
+            children: [
+              InfoTile(
+                key: const Key('printer_tile'),
+                icon: Icons.print_outlined,
+                title:
+                    ref.watch(savedPrinterProvider).value?.name ??
+                    'Belum ada printer',
+                subtitle: 'Ketuk untuk memilih printer struk (58 mm)',
+                onTap: () => pickPrinter(context),
+                trailing: FilledButton.tonal(
+                  key: const Key('printer_test'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(72, 44),
+                  ),
+                  onPressed: () => printTestPage(context),
+                  child: const Text('Tes'),
+                ),
+              ),
+            ],
+          ),
           const SectionLabel('Sinkron'),
           SectionCard(
             children: [

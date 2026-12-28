@@ -50,6 +50,9 @@ dependencies:
   qr_flutter: ^4.1.0
   cached_network_image: ^4.1.1
   url_launcher: ^6.3.3
+  print_bluetooth_thermal: ^1.2.5
+  image: ^4.15.1
+  flutter_cache_manager: ^3.6.0
 
 dev_dependencies:
   flutter_test:

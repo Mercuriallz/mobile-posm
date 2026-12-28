@@ -4,7 +4,6 @@ import '../data/api/dtos.dart';
 import '../data/api/sync_dtos.dart';
 import '../data/db/app_database.dart';
 import '../data/repositories/session_repository.dart';
-import '../domain/transaction_calculator.dart';
 
 /// Menulis hasil bootstrap/pull ke Drift. Semua operasi idempoten: upsert menimpa baris,
 /// delete = soft delete (staf: hapus baris) dan aman untuk baris yang tidak ada.
@@ -66,19 +65,7 @@ class MasterDataStore {
         final o = OutletDto.fromJson(j);
         await _db
             .into(_db.localOutlets)
-            .insertOnConflictUpdate(
-              LocalOutletsCompanion.insert(
-                id: o.id,
-                code: o.code,
-                name: o.name,
-                address: Value(o.address),
-                phone: Value(o.phone),
-                timezone: Value(o.timezone),
-                taxBps: Value(percentToBps(o.settings.taxPercent ?? 0)),
-                taxInclusive: Value(o.settings.taxInclusive ?? false),
-                serviceBps: Value(percentToBps(o.settings.servicePercent ?? 0)),
-              ),
-            );
+            .insertOnConflictUpdate(outletCompanion(o));
       case 'staff':
         await _db
             .into(_db.staffMembers)

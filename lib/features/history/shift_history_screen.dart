@@ -7,6 +7,7 @@ import '../../core/money/rupiah.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../../data/db/app_database.dart';
+import '../printer/printer_actions.dart';
 import '../receipt/send_receipt_dialog.dart';
 import 'refund_dialog.dart';
 
@@ -155,6 +156,19 @@ Future<void> showOrderActions(
                 ),
               ],
             ),
+          ),
+          InfoTile(
+            key: const Key('action_print_receipt'),
+            icon: Icons.print_outlined,
+            title: 'Cetak struk',
+            onTap: () {
+              Navigator.pop(sheetContext);
+              final messenger = ScaffoldMessenger.of(context);
+              printOrderReceipt(
+                context,
+                order.id,
+              ).then((r) => showPrintResult(messenger, r));
+            },
           ),
           InfoTile(
             key: const Key('action_send_receipt'),

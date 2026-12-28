@@ -26,6 +26,7 @@ _OutletSettingsDto _$OutletSettingsDtoFromJson(Map<String, dynamic> json) =>
       servicePercent: json['servicePercent'] as num?,
       receiptHeader: json['receiptHeader'] as String?,
       receiptFooter: json['receiptFooter'] as String?,
+      logoUrl: json['logoUrl'] as String?,
     );
 
 Map<String, dynamic> _$OutletSettingsDtoToJson(_OutletSettingsDto instance) =>
@@ -35,6 +36,7 @@ Map<String, dynamic> _$OutletSettingsDtoToJson(_OutletSettingsDto instance) =>
       'servicePercent': instance.servicePercent,
       'receiptHeader': instance.receiptHeader,
       'receiptFooter': instance.receiptFooter,
+      'logoUrl': instance.logoUrl,
     };
 
 _OutletDto _$OutletDtoFromJson(Map<String, dynamic> json) => _OutletDto(

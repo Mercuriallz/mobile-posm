@@ -27,6 +27,7 @@ abstract class OutletSettingsDto with _$OutletSettingsDto {
     num? servicePercent,
     String? receiptHeader,
     String? receiptFooter,
+    String? logoUrl,
   }) = _OutletSettingsDto;
   factory OutletSettingsDto.fromJson(Map<String, dynamic> json) =>
       _$OutletSettingsDtoFromJson(json);

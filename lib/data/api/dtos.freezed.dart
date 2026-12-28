@@ -292,7 +292,7 @@ as int,
 /// @nodoc
 mixin _$OutletSettingsDto {
 
- num? get taxPercent; bool? get taxInclusive; num? get servicePercent; String? get receiptHeader; String? get receiptFooter;
+ num? get taxPercent; bool? get taxInclusive; num? get servicePercent; String? get receiptHeader; String? get receiptFooter; String? get logoUrl;
 /// Create a copy of OutletSettingsDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -306,20 +306,20 @@ $OutletSettingsDtoCopyWith<OutletSettingsDto> get copyWith => _$OutletSettingsDt
 @override
 bool operator ==(Object other) {
   final _this = this as OutletSettingsDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutletSettingsDto&&(identical(other.taxPercent, _this.taxPercent) || other.taxPercent == _this.taxPercent)&&(identical(other.taxInclusive, _this.taxInclusive) || other.taxInclusive == _this.taxInclusive)&&(identical(other.servicePercent, _this.servicePercent) || other.servicePercent == _this.servicePercent)&&(identical(other.receiptHeader, _this.receiptHeader) || other.receiptHeader == _this.receiptHeader)&&(identical(other.receiptFooter, _this.receiptFooter) || other.receiptFooter == _this.receiptFooter));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutletSettingsDto&&(identical(other.taxPercent, _this.taxPercent) || other.taxPercent == _this.taxPercent)&&(identical(other.taxInclusive, _this.taxInclusive) || other.taxInclusive == _this.taxInclusive)&&(identical(other.servicePercent, _this.servicePercent) || other.servicePercent == _this.servicePercent)&&(identical(other.receiptHeader, _this.receiptHeader) || other.receiptHeader == _this.receiptHeader)&&(identical(other.receiptFooter, _this.receiptFooter) || other.receiptFooter == _this.receiptFooter)&&(identical(other.logoUrl, _this.logoUrl) || other.logoUrl == _this.logoUrl));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as OutletSettingsDto;
-  return Object.hash(runtimeType,_this.taxPercent,_this.taxInclusive,_this.servicePercent,_this.receiptHeader,_this.receiptFooter);
+  return Object.hash(runtimeType,_this.taxPercent,_this.taxInclusive,_this.servicePercent,_this.receiptHeader,_this.receiptFooter,_this.logoUrl);
 }
 
 @override
 String toString() {
   final _this = this as OutletSettingsDto;
-  return 'OutletSettingsDto(taxPercent: ${_this.taxPercent}, taxInclusive: ${_this.taxInclusive}, servicePercent: ${_this.servicePercent}, receiptHeader: ${_this.receiptHeader}, receiptFooter: ${_this.receiptFooter})';
+  return 'OutletSettingsDto(taxPercent: ${_this.taxPercent}, taxInclusive: ${_this.taxInclusive}, servicePercent: ${_this.servicePercent}, receiptHeader: ${_this.receiptHeader}, receiptFooter: ${_this.receiptFooter}, logoUrl: ${_this.logoUrl})';
 }
 
 
@@ -330,7 +330,7 @@ abstract mixin class $OutletSettingsDtoCopyWith<$Res>  {
   factory $OutletSettingsDtoCopyWith(OutletSettingsDto value, $Res Function(OutletSettingsDto) _then) = _$OutletSettingsDtoCopyWithImpl;
 @useResult
 $Res call({
- num? taxPercent, bool? taxInclusive, num? servicePercent, String? receiptHeader, String? receiptFooter
+ num? taxPercent, bool? taxInclusive, num? servicePercent, String? receiptHeader, String? receiptFooter, String? logoUrl
 });
 
 
@@ -347,13 +347,14 @@ class _$OutletSettingsDtoCopyWithImpl<$Res>
 
 /// Create a copy of OutletSettingsDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? taxPercent = freezed,Object? taxInclusive = freezed,Object? servicePercent = freezed,Object? receiptHeader = freezed,Object? receiptFooter = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? taxPercent = freezed,Object? taxInclusive = freezed,Object? servicePercent = freezed,Object? receiptHeader = freezed,Object? receiptFooter = freezed,Object? logoUrl = freezed,}) {
   return _then(OutletSettingsDto(
 taxPercent: freezed == taxPercent ? _self.taxPercent : taxPercent // ignore: cast_nullable_to_non_nullable
 as num?,taxInclusive: freezed == taxInclusive ? _self.taxInclusive : taxInclusive // ignore: cast_nullable_to_non_nullable
 as bool?,servicePercent: freezed == servicePercent ? _self.servicePercent : servicePercent // ignore: cast_nullable_to_non_nullable
 as num?,receiptHeader: freezed == receiptHeader ? _self.receiptHeader : receiptHeader // ignore: cast_nullable_to_non_nullable
 as String?,receiptFooter: freezed == receiptFooter ? _self.receiptFooter : receiptFooter // ignore: cast_nullable_to_non_nullable
+as String?,logoUrl: freezed == logoUrl ? _self.logoUrl : logoUrl // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -439,10 +440,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( num? taxPercent,  bool? taxInclusive,  num? servicePercent,  String? receiptHeader,  String? receiptFooter)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( num? taxPercent,  bool? taxInclusive,  num? servicePercent,  String? receiptHeader,  String? receiptFooter,  String? logoUrl)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _OutletSettingsDto() when $default != null:
-return $default(_that.taxPercent,_that.taxInclusive,_that.servicePercent,_that.receiptHeader,_that.receiptFooter);case _:
+return $default(_that.taxPercent,_that.taxInclusive,_that.servicePercent,_that.receiptHeader,_that.receiptFooter,_that.logoUrl);case _:
   return orElse();
 
 }
@@ -460,10 +461,10 @@ return $default(_that.taxPercent,_that.taxInclusive,_that.servicePercent,_that.r
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( num? taxPercent,  bool? taxInclusive,  num? servicePercent,  String? receiptHeader,  String? receiptFooter)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( num? taxPercent,  bool? taxInclusive,  num? servicePercent,  String? receiptHeader,  String? receiptFooter,  String? logoUrl)  $default,) {final _that = this;
 switch (_that) {
 case _OutletSettingsDto():
-return $default(_that.taxPercent,_that.taxInclusive,_that.servicePercent,_that.receiptHeader,_that.receiptFooter);case _:
+return $default(_that.taxPercent,_that.taxInclusive,_that.servicePercent,_that.receiptHeader,_that.receiptFooter,_that.logoUrl);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -480,10 +481,10 @@ return $default(_that.taxPercent,_that.taxInclusive,_that.servicePercent,_that.r
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( num? taxPercent,  bool? taxInclusive,  num? servicePercent,  String? receiptHeader,  String? receiptFooter)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( num? taxPercent,  bool? taxInclusive,  num? servicePercent,  String? receiptHeader,  String? receiptFooter,  String? logoUrl)?  $default,) {final _that = this;
 switch (_that) {
 case _OutletSettingsDto() when $default != null:
-return $default(_that.taxPercent,_that.taxInclusive,_that.servicePercent,_that.receiptHeader,_that.receiptFooter);case _:
+return $default(_that.taxPercent,_that.taxInclusive,_that.servicePercent,_that.receiptHeader,_that.receiptFooter,_that.logoUrl);case _:
   return null;
 
 }
@@ -495,7 +496,7 @@ return $default(_that.taxPercent,_that.taxInclusive,_that.servicePercent,_that.r
 @JsonSerializable()
 
 class _OutletSettingsDto implements OutletSettingsDto {
-  const _OutletSettingsDto({this.taxPercent, this.taxInclusive, this.servicePercent, this.receiptHeader, this.receiptFooter});
+  const _OutletSettingsDto({this.taxPercent, this.taxInclusive, this.servicePercent, this.receiptHeader, this.receiptFooter, this.logoUrl});
   factory _OutletSettingsDto.fromJson(Map<String, dynamic> json) => _$OutletSettingsDtoFromJson(json);
 
 @override final  num? taxPercent;
@@ -503,6 +504,7 @@ class _OutletSettingsDto implements OutletSettingsDto {
 @override final  num? servicePercent;
 @override final  String? receiptHeader;
 @override final  String? receiptFooter;
+@override final  String? logoUrl;
 
 /// Create a copy of OutletSettingsDto
 /// with the given fields replaced by the non-null parameter values.
@@ -517,18 +519,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _OutletSettingsDto&&(identical(other.taxPercent, taxPercent) || other.taxPercent == taxPercent)&&(identical(other.taxInclusive, taxInclusive) || other.taxInclusive == taxInclusive)&&(identical(other.servicePercent, servicePercent) || other.servicePercent == servicePercent)&&(identical(other.receiptHeader, receiptHeader) || other.receiptHeader == receiptHeader)&&(identical(other.receiptFooter, receiptFooter) || other.receiptFooter == receiptFooter));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _OutletSettingsDto&&(identical(other.taxPercent, taxPercent) || other.taxPercent == taxPercent)&&(identical(other.taxInclusive, taxInclusive) || other.taxInclusive == taxInclusive)&&(identical(other.servicePercent, servicePercent) || other.servicePercent == servicePercent)&&(identical(other.receiptHeader, receiptHeader) || other.receiptHeader == receiptHeader)&&(identical(other.receiptFooter, receiptFooter) || other.receiptFooter == receiptFooter)&&(identical(other.logoUrl, logoUrl) || other.logoUrl == logoUrl));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,taxPercent,taxInclusive,servicePercent,receiptHeader,receiptFooter);
+    return Object.hash(runtimeType,taxPercent,taxInclusive,servicePercent,receiptHeader,receiptFooter,logoUrl);
 }
 
 @override
 String toString() {
-    return 'OutletSettingsDto(taxPercent: $taxPercent, taxInclusive: $taxInclusive, servicePercent: $servicePercent, receiptHeader: $receiptHeader, receiptFooter: $receiptFooter)';
+    return 'OutletSettingsDto(taxPercent: $taxPercent, taxInclusive: $taxInclusive, servicePercent: $servicePercent, receiptHeader: $receiptHeader, receiptFooter: $receiptFooter, logoUrl: $logoUrl)';
 }
 
 
@@ -539,7 +541,7 @@ abstract mixin class _$OutletSettingsDtoCopyWith<$Res> implements $OutletSetting
   factory _$OutletSettingsDtoCopyWith(_OutletSettingsDto value, $Res Function(_OutletSettingsDto) _then) = __$OutletSettingsDtoCopyWithImpl;
 @override @useResult
 $Res call({
- num? taxPercent, bool? taxInclusive, num? servicePercent, String? receiptHeader, String? receiptFooter
+ num? taxPercent, bool? taxInclusive, num? servicePercent, String? receiptHeader, String? receiptFooter, String? logoUrl
 });
 
 
@@ -556,13 +558,14 @@ class __$OutletSettingsDtoCopyWithImpl<$Res>
 
 /// Create a copy of OutletSettingsDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? taxPercent = freezed,Object? taxInclusive = freezed,Object? servicePercent = freezed,Object? receiptHeader = freezed,Object? receiptFooter = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? taxPercent = freezed,Object? taxInclusive = freezed,Object? servicePercent = freezed,Object? receiptHeader = freezed,Object? receiptFooter = freezed,Object? logoUrl = freezed,}) {
   return _then(_OutletSettingsDto(
 taxPercent: freezed == taxPercent ? _self.taxPercent : taxPercent // ignore: cast_nullable_to_non_nullable
 as num?,taxInclusive: freezed == taxInclusive ? _self.taxInclusive : taxInclusive // ignore: cast_nullable_to_non_nullable
 as bool?,servicePercent: freezed == servicePercent ? _self.servicePercent : servicePercent // ignore: cast_nullable_to_non_nullable
 as num?,receiptHeader: freezed == receiptHeader ? _self.receiptHeader : receiptHeader // ignore: cast_nullable_to_non_nullable
 as String?,receiptFooter: freezed == receiptFooter ? _self.receiptFooter : receiptFooter // ignore: cast_nullable_to_non_nullable
+as String?,logoUrl: freezed == logoUrl ? _self.logoUrl : logoUrl // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }

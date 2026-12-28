@@ -1,4 +1,5 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,6 +19,8 @@ import 'package:mobile_pos/domain/transaction_calculator.dart';
 import 'package:mobile_pos/features/history/refund_dialog.dart';
 import 'package:mobile_pos/features/history/shift_history_screen.dart';
 import 'package:mobile_pos/features/payment/qris_panel.dart';
+import 'package:mobile_pos/features/printer/printer.dart';
+import 'package:mobile_pos/features/printer/printer_actions.dart';
 import 'package:mobile_pos/features/receipt/send_receipt_dialog.dart';
 
 import '../support/fakes.dart';
@@ -558,6 +561,56 @@ void main() {
     );
   });
 
+  group('PrintReceiptButton', () {
+    testWidgets(
+      'hasil cetak tampil di tempat; gagal bisa dicoba lagi; struk memuat alamat dan penutup',
+      (t) async {
+        final order = await _order(db);
+        await db
+            .update(db.localOutlets)
+            .write(
+              const LocalOutletsCompanion(
+                address: Value('Jl. Mawar 1'),
+                receiptFooter: Value('Sampai jumpa'),
+              ),
+            );
+        final printer = _FakePrinter()
+          ..error = const PrinterException('Printer tidak tersambung.');
+        await t.pumpWidget(
+          ProviderScope(
+            overrides: [
+              databaseProvider.overrideWithValue(db),
+              receiptPrinterProvider.overrideWithValue(printer),
+              savedPrinterProvider.overrideWith(
+                (ref) async => const PrinterDevice(address: 'a', name: 'RPP'),
+              ),
+            ],
+            child: MaterialApp(
+              home: Scaffold(body: PrintReceiptButton(orderId: order.orderId)),
+            ),
+          ),
+        );
+        await t.tap(find.byKey(const Key('print_receipt')));
+        await t.pumpAndSettle();
+        expect(
+          tester(t, const Key('print_result')),
+          contains('tidak tersambung'),
+        );
+
+        printer.error = null;
+        await t.tap(find.byKey(const Key('print_receipt')));
+        await t.pumpAndSettle();
+        expect(tester(t, const Key('print_result')), 'Dicetak di RPP.');
+        expect(find.text('Cetak lagi'), findsOneWidget);
+        final text = String.fromCharCodes(printer.printed.single);
+        expect(text, contains('Jl. Mawar 1'));
+        expect(text, contains('Sampai jumpa'));
+        await t.pumpWidget(const SizedBox());
+        await t.pumpAndSettle();
+      },
+    );
+  });
+
   group('SendReceiptDialog', () {
     late CompletedOrder order;
 
@@ -690,3 +743,18 @@ bool? resultOf;
 
 String tester(WidgetTester t, Key k) =>
     t.widget<Text>(find.byKey(k)).data ?? '';
+
+class _FakePrinter implements ReceiptPrinter {
+  Object? error;
+  final printed = <List<int>>[];
+
+  @override
+  Future<List<PrinterDevice>> paired() async => const [];
+
+  @override
+  Future<void> printBytes(String address, List<int> bytes) async {
+    final e = error;
+    if (e != null) throw e;
+    printed.add(bytes);
+  }
+}

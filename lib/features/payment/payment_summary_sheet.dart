@@ -7,6 +7,7 @@ import '../../domain/completed_order.dart';
 import '../../domain/transaction_calculator.dart';
 import '../pos/cart_state.dart';
 import '../pos/totals_view.dart';
+import '../printer/printer_actions.dart';
 import '../receipt/send_receipt_dialog.dart';
 import 'qris_panel.dart';
 
@@ -56,6 +57,11 @@ Future<void> showPaymentSuccess(BuildContext context, CompletedOrder order) {
           Text(
             'Tersimpan di perangkat dan dikirim otomatis saat online.',
             style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: 240,
+            child: PrintReceiptButton(orderId: order.orderId),
           ),
         ],
       ),

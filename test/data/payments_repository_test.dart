@@ -220,6 +220,12 @@ void main() {
             raw.execute(
               "INSERT INTO payments (id, order_id, method, amount) VALUES ('p-lama','o-lama','CASH',5000)",
             );
+            raw.execute(
+              'CREATE TABLE local_outlets (id TEXT NOT NULL PRIMARY KEY)',
+            );
+            raw.execute(
+              'CREATE TABLE kv_entries (key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL)',
+            );
             raw.execute('PRAGMA user_version = 2');
           },
         ),
@@ -248,5 +254,30 @@ void main() {
       ).get();
       expect(idx.map((r) => r.read<String>('name')).toSet(), {'idx_refunds_shift', 'idx_refunds_order'});
     });
+  });
+
+  test('migrasi v3 -> v4: kolom struk outlet ditambah, kursor sinkron dihapus agar diambil ulang', () async {
+    final old = AppDatabase.forTesting(
+      NativeDatabase.memory(
+        setup: (raw) {
+          raw.execute(
+            'CREATE TABLE local_outlets (id TEXT NOT NULL PRIMARY KEY)',
+          );
+          raw.execute(
+            'CREATE TABLE kv_entries (key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL)',
+          );
+          raw.execute(
+            "INSERT INTO kv_entries VALUES ('sync_cursor','9'), ('device_id','d1')",
+          );
+          raw.execute('PRAGMA user_version = 3');
+        },
+      ),
+    );
+    addTearDown(old.close);
+    final keys = await old.select(old.kvEntries).get();
+    expect(keys.map((k) => k.key), ['device_id']);
+    await old.customStatement(
+      'SELECT receipt_header, receipt_footer, logo_url FROM local_outlets',
+    );
   });
 }
